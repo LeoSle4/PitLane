@@ -43,7 +43,7 @@ async function escribirPerfilConDni(id, dni, perfil, opciones = {}) {
  * Indica si un cliente registrado por el Jefe sin cuenta ya usa el correo, sin distinguir mayúsculas. Los correos
  * de las cuentas los vigila Authentication, que tampoco distingue mayúsculas y rechaza los repetidos al crearlas.
  */
-async function correoEnUso(correo, exceptoId) {
+export async function correoEnUso(correo, exceptoId) {
   const buscado = correo.toLowerCase();
   const sinCuenta = await usuarios.where('tieneCuenta', '==', false).get();
   return sinCuenta.docs.some((documento) => documento.id !== exceptoId && (documento.data().correo ?? '').toLowerCase() === buscado);
@@ -71,7 +71,7 @@ async function abrirCuenta({ cuenta, id, rol, mensajeCorreoRepetido, escribirPer
     throw error;
   }
   try {
-    await autenticacion.setCustomUserClaims(registro.uid, { usuarioId: id, rol });
+    await autenticacion.setCustomUserClaims(registro.uid, { usuarioId: id, rol, contrasenaEn: Date.now() });
     await escribirPerfil(registro.uid);
   } catch (error) {
     await autenticacion.deleteUser(registro.uid).catch(() => {});
