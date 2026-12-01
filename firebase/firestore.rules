@@ -7,8 +7,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Además de los reclamos, la sesión exige el correo verificado y una contraseña cambiada hace menos de 30 días.
+    function vigenciaDeContrasena() { return 30 * 24 * 60 * 60 * 1000; }
     function sesion() {
-      return request.auth != null && 'usuarioId' in request.auth.token && 'rol' in request.auth.token;
+      return request.auth != null && 'usuarioId' in request.auth.token && 'rol' in request.auth.token
+        && request.auth.token.email_verified == true
+        && 'contrasenaEn' in request.auth.token
+        && request.time.toMillis() - request.auth.token.contrasenaEn < vigenciaDeContrasena();
     }
     function uid() { return request.auth.token.usuarioId; }
     function esJefe() { return sesion() && request.auth.token.rol == 'JEFE'; }

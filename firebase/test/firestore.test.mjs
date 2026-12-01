@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { reclamos,
   AHORA, avance, cambio, crearEntorno, historialInicial, orden, perfil, preparar, resumenCliente, resumenTecnico, resumenVehiculo, sembrar, sesiones,
   sinEsquema, sinInstantaneas, solicitud, vehiculo,
 } from './entorno.mjs';
@@ -1302,6 +1302,51 @@ describe('codigosRestablecimiento', () => {
     await assertFails(getDoc(ref(s.anonimo, 'codigosRestablecimiento/x')));
     await assertFails(setDoc(ref(s.c1, 'codigosRestablecimiento/y'), { hash: 'abc' }));
     await assertFails(lista(s.jefe, 'codigosRestablecimiento'));
+  });
+});
+
+describe('limitesDni', () => {
+  it('nadie lee ni escribe los límites de consulta de DNI desde la app, ni siquiera el Jefe', async () => {
+    await preparar(entorno, 'limitesDni/x', { cuenta: 1 });
+    await assertFails(getDoc(ref(s.jefe, 'limitesDni/x')));
+    await assertFails(lista(s.jefe, 'limitesDni'));
+    await assertFails(setDoc(ref(s.anonimo, 'limitesDni/y'), { cuenta: 0 }));
+    await assertFails(setDoc(ref(s.c1, 'limitesDni/x'), { cuenta: 0 }));
+  });
+});
+
+describe('cambiosCorreo', () => {
+  it('nadie lee ni escribe los cerrojos y correcciones de correo desde la app, ni siquiera el Jefe', async () => {
+    await preparar(entorno, 'cambiosCorreo/x', { cuenta: 1 });
+    await assertFails(getDoc(ref(s.jefe, 'cambiosCorreo/x')));
+    await assertFails(lista(s.jefe, 'cambiosCorreo'));
+    await assertFails(setDoc(ref(s.anonimo, 'cambiosCorreo/y'), { cuenta: 0 }));
+    await assertFails(setDoc(ref(s.c1, 'cambiosCorreo/x'), { cuenta: 0 }));
+  });
+});
+
+describe('correo verificado y contraseña vigente', () => {
+  const jefe = (opciones) => entorno.authenticatedContext('auth-j1', reclamos('j1', 'JEFE', opciones));
+  const leer = (contexto) => getDoc(ref(contexto, 'usuarios/j1'));
+  beforeEach(async () => { await preparar(entorno, 'usuarios/j1', perfil('j1', 'JEFE', ['j1'])); });
+
+  it('con el correo sin verificar no lee nada', async () => {
+    await assertFails(leer(jefe({ verificado: false })));
+  });
+
+  it('con la contraseña de 30 días o más no lee nada, y a los 29 sí', async () => {
+    await assertSucceeds(leer(jefe({ diasDeContrasena: 29 })));
+    await assertFails(leer(jefe({ diasDeContrasena: 30 })));
+  });
+
+  it('sin la fecha de la contraseña no lee nada', async () => {
+    await assertFails(leer(entorno.authenticatedContext('auth-j1', { usuarioId: 'j1', rol: 'JEFE', email_verified: true })));
+  });
+
+  it('nadie lee ni escribe los códigos de verificación desde la app', async () => {
+    await preparar(entorno, 'codigosVerificacion/x', { hash: 'abc' });
+    await assertFails(getDoc(ref(s.jefe, 'codigosVerificacion/x')));
+    await assertFails(setDoc(ref(s.anonimo, 'codigosVerificacion/y'), { hash: 'abc' }));
   });
 });
 

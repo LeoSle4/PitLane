@@ -1,7 +1,7 @@
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { crearEntorno, sembrar, sesiones } from './entorno.mjs';
+import { reclamos, crearEntorno, sembrar, sesiones } from './entorno.mjs';
 
 let entorno;
 let s;
@@ -64,6 +64,13 @@ describe('fotos', () => {
     await assertFails(getBytes(foto(s.anonimo, 'fotos/c1/existente.jpg')));
     await assertFails(uploadBytes(foto(s.anonimo, 'fotos/c1/nueva.jpg'), bytes(), JPG));
     await assertFails(getBytes(foto(s.sinReclamos, 'fotos/c1/existente.jpg')));
+  });
+
+  it('con el correo sin verificar o la contraseña vencida no se lee ninguna foto', async () => {
+    for (const opciones of [{ verificado: false }, { diasDeContrasena: 30 }]) {
+      const jefe = entorno.authenticatedContext('auth-j1', reclamos('j1', 'JEFE', opciones));
+      await assertFails(getBytes(foto(jefe, 'fotos/c1/existente.jpg')));
+    }
   });
 
   it('fuera de la carpeta fotos no se escribe nada', async () => {
