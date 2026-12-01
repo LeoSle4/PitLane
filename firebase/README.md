@@ -1,7 +1,6 @@
 # Reglas de seguridad de Firebase
 
-Reglas de Firestore y de Storage de PitLane y sus pruebas. El diseño completo está en `odd/tasks/firebase-datasources.md`
-(puntos S8 a S12).
+Reglas de Firestore y de Storage de PitLane y sus pruebas.
 
 ## Cómo funcionan
 
