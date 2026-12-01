@@ -29,4 +29,5 @@ firebase/**/firebase-debug.log
 firebase/.firebase/
 firebase/functions/node_modules/
 firebase/functions/.secret.local
+firebase/functions/.env*
 __pycache__/
