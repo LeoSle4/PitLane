@@ -10,10 +10,18 @@ import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
+import kotlinx.coroutines.launch
+import androidx.fragment.app.FragmentManager
+import com.leosle.pitlane.R
 import com.leosle.pitlane.databinding.AccFragRegistroBinding
 import com.leosle.pitlane.modelo.DatosRegistroCliente
 import com.leosle.pitlane.util.Validador
 import com.leosle.pitlane.arquitectura.viewmodel.AuthViewModel
+import com.leosle.pitlane.arquitectura.viewmodel.ConsultaDniViewModel
+import com.leosle.pitlane.arquitectura.vista.comun.AutocompletadoDni
+import androidx.fragment.app.viewModels
 import com.leosle.pitlane.arquitectura.vista.comun.BarraSuperior
 import com.leosle.pitlane.arquitectura.vista.comun.Campos
 import com.leosle.pitlane.arquitectura.vista.comun.FragmentoVinculado
@@ -22,11 +30,13 @@ import com.leosle.pitlane.arquitectura.vista.comun.BotonCarga
 
 /**
  * Registro de una cuenta de cliente en dos pasos (datos personales y cuenta): valida cada campo al salir de él,
- * no deja avanzar con errores, exige aceptar los términos y, si todo es correcto, crea la cuenta y entra a la aplicación.
+ * no deja avanzar con errores, exige aceptar los términos y, si todo es correcto, crea la cuenta y pasa a confirmar
+ * el correo.
  */
 class FragRegistro : FragmentoVinculado<AccFragRegistroBinding>(AccFragRegistroBinding::inflate), ContenidoBajoBarras {
 
     private val authViewModel: AuthViewModel by activityViewModels()
+    private val consultaDni: ConsultaDniViewModel by viewModels()
 
     /** Campo del formulario con su etiqueta de error y la regla que lo valida. */
     private class ReglaCampo(val campo: EditText, val error: TextView, val regla: () -> String?)
@@ -66,6 +76,10 @@ class FragRegistro : FragmentoVinculado<AccFragRegistroBinding>(AccFragRegistroB
         )
         reglas.forEach { r -> Campos.validarAlSalir(r.campo, r.error) { r.regla() } }
         Campos.formatearNombreAlSalir(vinculo.etNombres, vinculo.etApellidos)
+        AutocompletadoDni.vincular(
+            this, consultaDni.consultas, vinculo.etDni, vinculo.etNombres, vinculo.etApellidos, vinculo.txtNotaDni
+        )
+        Campos.sugerirCorreo(vinculo.etCorreoRegistro, vinculo.txtSugerenciaCorreo)
         pasos = PasosFormulario(
             pasos = listOf(listOf(vinculo.llPasoDatos), listOf(vinculo.llPasoCuenta)),
             titulos = listOf("Tus datos", "Tu cuenta"),
@@ -140,8 +154,15 @@ class FragRegistro : FragmentoVinculado<AccFragRegistroBinding>(AccFragRegistroB
         authViewModel.registrarCliente(datos) { resultado ->
             resultado
                 .alExito {
-                    mostrarMensaje("Cuenta creada. ¡Bienvenido!")
-                    navegador.abrirInicio()
+                    if (view == null) return@alExito
+                    mostrarMensaje(getString(R.string.acc_cuenta_creada))
+                    // La respuesta puede llegar con la app en segundo plano; se navega al volver a primer plano
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        viewLifecycleOwner.withResumed {
+                            parentFragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+                            navegador.irA(FragVerificarCorreo.nuevo(datos.correo))
+                        }
+                    }
                 }
                 .alError { error ->
                     if (view == null) return@alError

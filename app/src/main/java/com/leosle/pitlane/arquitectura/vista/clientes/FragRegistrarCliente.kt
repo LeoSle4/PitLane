@@ -7,6 +7,8 @@ import com.leosle.pitlane.R
 import com.leosle.pitlane.databinding.JcFragRegistrarClienteBinding
 import com.leosle.pitlane.util.Validador
 import com.leosle.pitlane.arquitectura.viewmodel.ClienteViewModel
+import com.leosle.pitlane.arquitectura.viewmodel.ConsultaDniViewModel
+import com.leosle.pitlane.arquitectura.vista.comun.AutocompletadoDni
 import com.leosle.pitlane.arquitectura.vista.comun.BarraSuperior
 import com.leosle.pitlane.arquitectura.vista.comun.Campos
 import com.leosle.pitlane.arquitectura.vista.comun.DialogoModal
@@ -20,6 +22,7 @@ import com.leosle.pitlane.arquitectura.vista.comun.BotonCarga
 class FragRegistrarCliente : FragmentoVinculado<JcFragRegistrarClienteBinding>(JcFragRegistrarClienteBinding::inflate) {
 
     private val modelo: ClienteViewModel by viewModels()
+    private val consultaDni: ConsultaDniViewModel by viewModels()
 
     /** Configura la barra, el DNI inicial recibido, las validaciones por campo y el botón de registro. */
     override fun onViewCreated(vista: View, estado: Bundle?) {
@@ -32,6 +35,10 @@ class FragRegistrarCliente : FragmentoVinculado<JcFragRegistrarClienteBinding>(J
         Campos.formatearNombreAlSalir(vinculo.etNombres, vinculo.etApellidos)
         Campos.validarAlSalir(vinculo.etDni, vinculo.txtErrorDni) { Validador.dni(it) }
         Campos.validarAlSalir(vinculo.etTelefono, vinculo.txtErrorTelefono) { Validador.telefono(it) }
+        AutocompletadoDni.vincular(
+            this, consultaDni.consultas, vinculo.etDni, vinculo.etNombres, vinculo.etApellidos, vinculo.txtNotaDni
+        )
+        Campos.sugerirCorreo(vinculo.etCorreo, vinculo.txtSugerenciaCorreo)
         Campos.validarAlSalir(vinculo.etCorreo, vinculo.txtErrorCorreo) { Validador.correoOpcional(it) }
         vinculo.btnRegistrarCliente.setOnClickListener { registrar() }
     }

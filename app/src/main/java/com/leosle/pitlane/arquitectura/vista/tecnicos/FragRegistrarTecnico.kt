@@ -9,6 +9,8 @@ import com.leosle.pitlane.R
 import com.leosle.pitlane.databinding.JcFragRegistrarTecnicoBinding
 import com.leosle.pitlane.util.Validador
 import com.leosle.pitlane.arquitectura.viewmodel.TecnicoViewModel
+import com.leosle.pitlane.arquitectura.viewmodel.ConsultaDniViewModel
+import com.leosle.pitlane.arquitectura.vista.comun.AutocompletadoDni
 import com.leosle.pitlane.arquitectura.vista.comun.BarraSuperior
 import com.leosle.pitlane.arquitectura.vista.comun.Campos
 import com.leosle.pitlane.arquitectura.vista.comun.FragmentoVinculado
@@ -21,6 +23,7 @@ import com.leosle.pitlane.arquitectura.vista.comun.BotonCarga
 class FragRegistrarTecnico : FragmentoVinculado<JcFragRegistrarTecnicoBinding>(JcFragRegistrarTecnicoBinding::inflate) {
 
     private val modelo: TecnicoViewModel by viewModels()
+    private val consultaDni: ConsultaDniViewModel by viewModels()
     private var contrasenaVisible = false
 
     /** Configura la barra, las validaciones por campo, el ojo de la contraseña y el botón de registro. */
@@ -33,6 +36,10 @@ class FragRegistrarTecnico : FragmentoVinculado<JcFragRegistrarTecnicoBinding>(J
         Campos.formatearNombreAlSalir(vinculo.etNombres, vinculo.etApellidos)
         Campos.validarAlSalir(vinculo.etDni, vinculo.txtErrorDni) { Validador.dni(it) }
         Campos.validarAlSalir(vinculo.etTelefono, vinculo.txtErrorTelefono) { Validador.telefono(it) }
+        AutocompletadoDni.vincular(
+            this, consultaDni.consultas, vinculo.etDni, vinculo.etNombres, vinculo.etApellidos, vinculo.txtNotaDni
+        )
+        Campos.sugerirCorreo(vinculo.etCorreo, vinculo.txtSugerenciaCorreo)
         Campos.validarAlSalir(vinculo.etCorreo, vinculo.txtErrorCorreo) { Validador.correo(it) }
         Campos.validarAlSalir(vinculo.etContrasena, vinculo.txtErrorContrasena) { Validador.contrasena(it) }
 
