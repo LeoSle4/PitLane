@@ -18,9 +18,14 @@ export function crearEntorno(proyecto) {
   });
 }
 
+/** Reclamos de una sesión vigente: correo verificado y contraseña cambiada hace [diasDeContrasena] días. */
+export const reclamos = (usuarioId, rol, { verificado = true, diasDeContrasena = 0 } = {}) => ({
+  usuarioId, rol, email_verified: verificado, contrasenaEn: Date.now() - diasDeContrasena * 86_400_000,
+});
+
 /** Sesiones de prueba con los reclamos que pondría el servidor: j1 Jefe, c1 y c2 clientes, t1 y t2 técnicos. */
 export function sesiones(entorno) {
-  const con = (uidAuth, usuarioId, rol) => entorno.authenticatedContext(uidAuth, { usuarioId, rol });
+  const con = (uidAuth, usuarioId, rol) => entorno.authenticatedContext(uidAuth, reclamos(usuarioId, rol));
   return {
     jefe: con('auth-j1', 'j1', 'JEFE'),
     c1: con('auth-c1', 'c1', 'CLIENTE'),

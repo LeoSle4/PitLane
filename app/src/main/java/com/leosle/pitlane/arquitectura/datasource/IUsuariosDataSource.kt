@@ -1,6 +1,7 @@
 package com.leosle.pitlane.arquitectura.datasource
 
 import com.leosle.pitlane.modelo.DatosRegistroCliente
+import com.leosle.pitlane.modelo.NombresDeDni
 import com.leosle.pitlane.modelo.Usuario
 import com.leosle.pitlane.util.Resultado
 import kotlinx.coroutines.flow.Flow
@@ -58,7 +59,10 @@ interface IUsuariosDataSource {
     /** Genera un identificador nuevo con el prefijo indicado. */
     fun nuevoId(prefijo: String): String
 
-    /** Abre la sesión; rechaza credenciales incorrectas y cuentas desactivadas con su mensaje. */
+    /**
+     * Abre la sesión; rechaza con su mensaje las credenciales incorrectas, las cuentas desactivadas, el correo sin
+     * confirmar y la contraseña vencida.
+     */
     suspend fun iniciarSesion(correo: String, contrasena: String): Resultado<Usuario>
 
     /** Cierra la sesión activa. */
@@ -70,8 +74,26 @@ interface IUsuariosDataSource {
     /** Cambia la contraseña de la cuenta del correo si el código es correcto y sigue vigente. */
     suspend fun restablecerContrasena(correo: String, codigo: String, contrasena: String): Resultado<Unit>
 
-    /** Crea la cuenta del cliente, une el registro previo del Jefe si el DNI ya existía y abre la sesión. */
-    suspend fun registrarCuentaCliente(datos: DatosRegistroCliente): Resultado<Usuario>
+    /**
+     * Crea la cuenta del cliente y une el registro previo del Jefe si el DNI ya existía. No abre la sesión: antes
+     * hay que confirmar el correo.
+     */
+    suspend fun registrarCuentaCliente(datos: DatosRegistroCliente): Resultado<Unit>
+
+    /** Envía al correo un código de 6 dígitos para confirmarlo; responde igual exista o no la cuenta. */
+    suspend fun solicitarCodigoDeVerificacion(correo: String): Resultado<Unit>
+
+    /** Confirma el correo si el código es correcto y sigue vigente. */
+    suspend fun verificarCorreo(correo: String, codigo: String): Resultado<Unit>
+
+    /** Nombres y apellidos del DNI según el servicio de consulta; no exige sesión y el servidor limita las consultas. */
+    suspend fun consultarDni(dni: String): Resultado<NombresDeDni>
+
+    /**
+     * Cambia el correo de una cuenta sin confirmar, comprobando su contraseña, y envía un código al nuevo. El valor
+     * indica si el código se envió; si no, el correo igual quedó cambiado y se puede pedir otro.
+     */
+    suspend fun corregirCorreo(correo: String, contrasena: String, correoNuevo: String): Resultado<Boolean>
 
     /** Crea la cuenta de un técnico con estado activo sin cerrar la sesión del Jefe. */
     suspend fun crearCuentaTecnico(

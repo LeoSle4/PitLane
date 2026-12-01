@@ -11,7 +11,7 @@
       "source": "functions",
       "codebase": "default",
       "runtime": "nodejs22",
-      "ignore": ["node_modules", "test", "scripts", "*.log"]
+      "ignore": ["node_modules", "test", "scripts", "*.log", ".secret.local", ".env.local", ".env.demo-pitlane"]
     }
   ],
   "emulators": {

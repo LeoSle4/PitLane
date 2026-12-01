@@ -95,12 +95,12 @@ def agregar(svg):
     y_util = max(repo_cy - alto_caja / 2, y_modelo + alto_caja + 30)
     modelo = caja_texto(x_ext, y_modelo, ancho, alto_caja, "#E0F2F1", "#00695C",
                         ["modelo/", "Entidades · Enumeraciones", "Proyecciones · DatosFormulario", "lo usan las cuatro capas"])
-    util = caja_texto(x_ext, y_util, ancho, alto_caja, "#ECEFF1", "#455A64",
-                      ["util/", "Resultado · Validador · Búsqueda", "Fechas · Textos · Reloj", "lo usan las cuatro capas"])
+    util = caja_texto(x_ext, y_util, ancho, alto_caja + 18, "#ECEFF1", "#455A64",
+                      ["util/", "Resultado · Validador · Búsqueda", "Fechas · Textos · Reloj", "ReglasDeAcceso · SugerenciaDeCorreo", "lo usan las cuatro capas"])
 
     # Cada capa (vista, viewmodel, repositorio y datasource) se une a modelo/ y a util/ por un bus vertical a la derecha
     x_m, x_u = der + 34, der + 62
-    mid_m, mid_u = y_modelo + alto_caja / 2, y_util + alto_caja / 2
+    mid_m, mid_u = y_modelo + alto_caja / 2, y_util + (alto_caja + 18) / 2
     flechas = []
     for color, x_bus, fraccion, mid, caja in (("#00695C", x_m, 0.35, mid_m, modelo), ("#455A64", x_u, 0.7, mid_u, util)):
         ys = []

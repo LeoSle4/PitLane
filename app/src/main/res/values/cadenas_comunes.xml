@@ -9,4 +9,9 @@
     <string name="com_agregar_foto">Agregar foto</string>
     <string name="com_tomar_foto">Tomar foto</string>
     <string name="com_elegir_galeria">Elegir de la galería</string>
+    <string name="aviso_ver_orden">Ver orden</string>
+    <string name="com_dni_consultando">Buscando los nombres del DNI…</string>
+    <string name="com_dni_encontrado">Datos completados con el DNI. Revísalos antes de continuar</string>
+    <string name="com_dni_sin_datos">%1$s. Puedes escribir los datos a mano</string>
+    <string name="com_sugerencia_correo">¿Quisiste decir %1$s? Toca para corregir</string>
 </resources>

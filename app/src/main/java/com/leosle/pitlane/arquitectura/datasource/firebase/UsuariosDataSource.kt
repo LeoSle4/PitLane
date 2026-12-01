@@ -12,8 +12,10 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.leosle.pitlane.arquitectura.datasource.DniYaRegistradoException
 import com.leosle.pitlane.arquitectura.datasource.IUsuariosDataSource
 import com.leosle.pitlane.modelo.DatosRegistroCliente
+import com.leosle.pitlane.modelo.NombresDeDni
 import com.leosle.pitlane.modelo.Rol
 import com.leosle.pitlane.modelo.Usuario
+import com.leosle.pitlane.util.ReglasDeAcceso
 import com.leosle.pitlane.util.Resultado
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +39,8 @@ private const val TIEMPO_RESTAURAR_SESION_MS = 5_000L
 
 /** Reclamo de la sesión con el identificador del documento del usuario; lo escriben las funciones del servidor. */
 private const val RECLAMO_USUARIO_ID = "usuarioId"
+private const val RECLAMO_CORREO_VERIFICADO = "email_verified"
+private const val RECLAMO_CONTRASENA_EN = "contrasenaEn"
 
 /**
  * Ruta y datos de la reserva del DNI de un usuario: el id del documento ES el DNI, así que Firestore solo lo crea si
@@ -91,7 +95,10 @@ class UsuariosDataSource(
             return
         }
         alcance.launch {
-            val id = runCatching { idDeUsuario(cuenta) }.getOrNull() ?: return@launch
+            val reclamos = runCatching { reclamosDe(cuenta) }.getOrNull() ?: return@launch
+            // Sin correo confirmado o con la contraseña vencida las reglas niegan el perfil: no se escucha
+            if (bloqueoDe(reclamos) != null) return@launch
+            val id = reclamos[RECLAMO_USUARIO_ID] as? String ?: return@launch
             if (auth.currentUser?.uid != cuenta.uid) return@launch
             escuchaPerfil = bd.collection(USUARIOS).document(id).addSnapshotListener { documento, error ->
                 if (error != null) {
@@ -105,12 +112,26 @@ class UsuariosDataSource(
         }
     }
 
-    private suspend fun idDeUsuario(cuenta: FirebaseUser): String? =
-        cuenta.getIdToken(false).esperar().claims[RECLAMO_USUARIO_ID] as? String
+    private suspend fun reclamosDe(cuenta: FirebaseUser): Map<String, Any> = cuenta.getIdToken(false).esperar().claims
+
+    /** Una cuenta sin perfil propio no tiene reclamos del servidor y no se evalúa: se rechaza por sus credenciales. */
+    private fun bloqueoDe(reclamos: Map<String, Any>): String? {
+        if (RECLAMO_USUARIO_ID !in reclamos) return null
+        return ReglasDeAcceso.bloqueo(
+            reclamos[RECLAMO_CORREO_VERIFICADO] == true,
+            (reclamos[RECLAMO_CONTRASENA_EN] as? Number)?.toLong(),
+            System.currentTimeMillis()
+        )
+    }
 
     /** Sin sesión guardada responde de inmediato; con ella espera su perfil unos segundos como máximo. */
     override suspend fun restaurarSesion(): Usuario? {
-        if (auth.currentUser == null) return null
+        val cuenta = auth.currentUser ?: return null
+        // Una sesión guardada cuya contraseña venció se cierra, para pedir el cambio al volver a ingresar
+        if (runCatching { bloqueoDe(reclamosDe(cuenta)) }.getOrNull() != null) {
+            auth.signOut()
+            return null
+        }
         return withTimeoutOrNull(TIEMPO_RESTAURAR_SESION_MS) { sesion.filterNotNull().first() }
     }
 
@@ -153,7 +174,12 @@ class UsuariosDataSource(
     override suspend fun iniciarSesion(correo: String, contrasena: String): Resultado<Usuario> = intentar {
         val cuenta = auth.signInWithEmailAndPassword(correo.trim(), contrasena).esperar().user
             ?: return@intentar Resultado.Error(MENSAJE_CREDENCIALES)
-        val usuario = idDeUsuario(cuenta)?.let { obtenerUsuario(it) }
+        val reclamos = reclamosDe(cuenta)
+        bloqueoDe(reclamos)?.let {
+            auth.signOut()
+            return@intentar Resultado.Error(it)
+        }
+        val usuario = (reclamos[RECLAMO_USUARIO_ID] as? String)?.let { obtenerUsuario(it) }
         if (usuario == null) {
             auth.signOut()
             return@intentar Resultado.Error(MENSAJE_CREDENCIALES)
@@ -180,10 +206,31 @@ class UsuariosDataSource(
             mapOf("correo" to correo.trim(), "codigo" to codigo.trim(), "contrasena" to contrasena)
         ).comoUnidad()
 
-    /** El servidor crea la cuenta y une el registro previo del Jefe si el DNI ya existía; luego se abre la sesión. */
-    override suspend fun registrarCuentaCliente(datos: DatosRegistroCliente): Resultado<Usuario> =
-        llamarFuncion("registrarCliente", datos.comoCampos()).let { respuesta ->
-            if (respuesta is Resultado.Error) respuesta else iniciarSesion(datos.correo, datos.contrasena)
+    /** El servidor crea la cuenta y une el registro previo del Jefe si el DNI ya existía. */
+    override suspend fun registrarCuentaCliente(datos: DatosRegistroCliente): Resultado<Unit> =
+        llamarFuncion("registrarCliente", datos.comoCampos()).comoUnidad()
+
+    override suspend fun solicitarCodigoDeVerificacion(correo: String): Resultado<Unit> =
+        llamarFuncion("solicitarCodigoVerificacion", mapOf("correo" to correo.trim())).comoUnidad()
+
+    override suspend fun verificarCorreo(correo: String, codigo: String): Resultado<Unit> =
+        llamarFuncion("verificarCorreo", mapOf("correo" to correo.trim(), "codigo" to codigo.trim())).comoUnidad()
+
+    override suspend fun consultarDni(dni: String): Resultado<NombresDeDni> = intentar {
+        val datos = datosDeFuncion("consultarDni", mapOf("dni" to dni))
+        val nombres = datos?.get("nombres") as? String
+        val apellidos = datos?.get("apellidos") as? String
+        if (nombres == null || apellidos == null) Resultado.Error(MENSAJE_GENERICO)
+        else Resultado.Exito(NombresDeDni(nombres, apellidos))
+    }
+
+    override suspend fun corregirCorreo(correo: String, contrasena: String, correoNuevo: String): Resultado<Boolean> =
+        intentar {
+            val datos = datosDeFuncion(
+                "corregirCorreo",
+                mapOf("correo" to correo.trim(), "contrasena" to contrasena, "correoNuevo" to correoNuevo.trim())
+            )
+            Resultado.Exito(datos?.get("codigoEnviado") == true)
         }
 
     override suspend fun crearCuentaTecnico(
@@ -228,9 +275,11 @@ class UsuariosDataSource(
 
     /** Llama a una función del servidor; devuelve el identificador que ella responda, o el mensaje de su rechazo. */
     private suspend fun llamarFuncion(nombre: String, datos: Map<String, Any?>): Resultado<String> = intentar {
-        val respuesta = funciones.getHttpsCallable(nombre).call(datos).esperar().data as? Map<*, *>
-        Resultado.Exito(respuesta?.get("id") as? String ?: "")
+        Resultado.Exito(datosDeFuncion(nombre, datos)?.get("id") as? String ?: "")
     }
+
+    private suspend fun datosDeFuncion(nombre: String, datos: Map<String, Any?>): Map<*, *>? =
+        funciones.getHttpsCallable(nombre).call(datos).esperar().data as? Map<*, *>
 
     private fun Resultado<String>.comoUnidad(): Resultado<Unit> = when (this) {
         is Resultado.Exito -> Resultado.Exito(Unit)

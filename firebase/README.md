@@ -18,7 +18,7 @@ Reglas de Firestore y de Storage de PitLane y sus pruebas. El diseño completo e
 
 ## Probar las reglas en el emulador
 
-Requiere Node, Java y `firebase-tools`. Las pruebas (57 de reglas) usan un proyecto de demostración y no tocan el proyecto real.
+Requiere Node, Java y `firebase-tools`. Las pruebas (171 de reglas de Firestore y Storage) usan un proyecto de demostración y no tocan el proyecto real.
 
 ```bash
 cd firebase
@@ -37,20 +37,39 @@ Node 22, región `southamerica-west1`. Son las operaciones que la app no puede h
 | `desactivarCuenta` | Jefe, o el cliente sobre su propia cuenta | Inhabilita la cuenta y revoca sus sesiones |
 | `reactivarCuenta` | Jefe | Vuelve a habilitar la cuenta |
 | `verificarPlaca` | cualquier sesión | Dice si una placa ya existe; solo el Jefe recibe el dueño |
-| `notificarOrden` | automática | Crea el aviso del cliente cuando se registra una orden o cambia su estado |
-| `solicitarCodigo` | sin sesión | Envía por correo un código de 6 dígitos para restablecer la contraseña |
-| `restablecerContrasena` | sin sesión | Cambia la contraseña si el código es correcto y sigue vigente |
+| `notificarOrden` | automática | Crea el aviso del cliente cuando se registra una orden o cambia su estado y lo envía por push (FCM) a sus dispositivos |
+| `solicitarCodigo` | sin sesión | Envía por correo un código de 6 dígitos para cambiar la contraseña (olvidada o vencida) |
+| `restablecerContrasena` | sin sesión | Cambia la contraseña (distinta de la actual) si el código es correcto y sigue vigente, y reinicia su plazo de 30 días |
+| `solicitarCodigoVerificacion` | sin sesión | Envía por correo un código de 6 dígitos para confirmar el correo |
+| `verificarCorreo` | sin sesión | Marca el correo como verificado si el código es correcto y sigue vigente |
+| `corregirCorreo` | sin sesión | Con la contraseña, cambia el correo de una cuenta sin confirmar y envía un código al nuevo |
+| `consultarDni` | sin sesión | Devuelve nombres y apellidos de un DNI consultando ApisPerú, con límite de consultas |
+| `actividadPorOrden` | automática | Anota en `ultimaActividad` del cliente la fecha de su orden más reciente (para "Clientes recientes") |
+| `actividadPorSolicitud` | automática | Hace lo mismo con las solicitudes de atención del cliente |
 
 ```bash
 cd firebase/functions
 npm install
-npm test      # emuladores de Auth, Firestore y Functions; 39 pruebas
+npm test      # emuladores de Auth, Firestore y Functions; 102 pruebas
 ```
 
 Una cuenta desactivada ya no puede iniciar sesión ni renovar su sesión, pero un token ya emitido sigue valiendo
 hasta una hora (lo que dura un token de Firebase).
 
-### Correo para restablecer la contraseña
+### Correo confirmado y contraseña vigente
+
+Las reglas de Firestore y Storage y las funciones con sesión exigen que la cuenta tenga el correo verificado y el
+reclamo `contrasenaEn` (momento del último cambio de contraseña) con menos de 30 días. El servidor pone ese reclamo al
+crear la cuenta y al cambiar la contraseña. Una cuenta sin él no accede a nada hasta cambiar su contraseña.
+
+La confirmación y el cambio de contraseña usan las colecciones `codigosVerificacion` y `codigosRestablecimiento`, que
+la app no puede leer. Activa en cada una la política TTL sobre el campo `expiraEn`.
+
+Para rechazar que se repita la contraseña, `restablecerContrasena` la prueba contra Authentication con la clave web
+del proyecto. Si la cuenta está bloqueada por demasiados intentos, cambia la contraseña pero conserva el plazo. Antes de desplegar, crea `functions/.env.<id-del-proyecto>` (no se versiona) con
+`CLAVE_API_WEB=<current_key de app/google-services.json>`. Esa clave no debe estar restringida a aplicaciones Android.
+
+### Correo para enviar los códigos
 
 Los códigos los envía una cuenta de Gmail del taller. Se configura una sola vez:
 
@@ -68,6 +87,53 @@ firebase deploy --only functions
 
 El código vence a los 10 minutos, admite 5 intentos y no se puede pedir otro antes de un minuto. En el emulador no se
 envían correos: el código aparece en el registro de la función.
+
+`corregirCorreo` solo actúa sobre cuentas habilitadas, sin confirmar y con la contraseña correcta (usa `CLAVE_API_WEB`);
+en cualquier otro caso responde el mismo mensaje. Cambia el correo en Authentication y en `usuarios`, borra los códigos
+del correo anterior sin perder su espera de un minuto y envía uno al nuevo. Admite 3 correcciones por cuenta en 24 horas,
+separadas por al menos un minuto. `verificarCorreo`, `restablecerContrasena` y `corregirCorreo` toman un cerrojo por
+cuenta (`cambiosCorreo/{uid}`, vence a los 70 s) y un código solo se aplica si el correo actual de la cuenta es el que
+lo recibió. Un código gastado o invalidado conserva su documento (sin `hash`) hasta que lo borra la política TTL.
+
+### Consulta de DNI (ApisPerú)
+
+`consultarDni` pide los datos a `https://dniruc.apisperu.com` y devuelve solo nombres y apellidos. Admite 5 consultas
+por hora y 10 al día por origen (una IPv4 o una red IPv6 /64) y 30 al día en total (hora de Lima); un DNI sin 8 dígitos no cuenta. Los contadores viven
+en `limitesDni` (sin DNI, nombres ni IP en claro). Antes de desplegar:
+
+1. Crea una cuenta en https://dniruc.apisperu.com y copia tu token (plan gratuito: 1000 consultas al mes).
+2. Comprueba el token y el formato de la respuesta; **gasta una consulta** y solo muestra los nombres de los campos:
+
+```bash
+cd firebase/functions
+read -s APISPERU_TOKEN && export APISPERU_TOKEN
+DNI=<un-dni> node scripts/probarDni.mjs
+```
+
+3. Guarda el token como secreto, despliega y activa el borrado automático de los contadores:
+
+```bash
+cd firebase
+firebase functions:secrets:set APISPERU_TOKEN
+firebase deploy --only functions
+gcloud firestore fields ttls update expiraEn --collection-group=limitesDni --enable-ttl --project=<id-del-proyecto>
+gcloud firestore fields ttls update expiraEn --collection-group=cambiosCorreo --enable-ttl --project=<id-del-proyecto>
+```
+
+En el emulador no se llama a ApisPerú: la función consulta `http://127.0.0.1:5055` (o `APISPERU_URL_BASE`), donde las
+pruebas levantan un servicio simulado, y `npm test` agrega un token falso a `.secret.local` si falta.
+
+### Empezar de cero
+
+Borra todas las cuentas, documentos y fotos del proyecto; no se puede deshacer. Necesita la misma clave de servicio
+que la siembra del Jefe, y después hay que sembrarlo otra vez:
+
+```bash
+cd firebase/functions
+export GOOGLE_APPLICATION_CREDENTIALS=/ruta/fuera/del/repo/clave-de-servicio.json
+node scripts/borrarTodo.mjs                            # simulacro: solo cuenta
+node scripts/borrarTodo.mjs --aplicar=pitlane-ad951    # borra
+```
 
 ### Crear el primer Jefe
 
@@ -113,7 +179,7 @@ comprobando si hay instantánea); sirve a los scripts de migración y al diagnó
 El token de notificaciones vive en `usuarios/{usuarioId}/tokensDispositivo/{token}`, con `{token, expiraEn}`: un
 documento por dispositivo y el propio token como id. Así un usuario con dos teléfonos no pisa el token del otro y volver a
 guardar el mismo token solo actualiza su documento. El dueño los escribe y borra; nadie los lee desde la app, ni el Jefe
-(los lee el servidor). Ninguna Cloud Function lee hoy esta colección.
+(los lee el servidor). `notificarOrden` la lee para enviar el push por FCM.
 
 `expiraEn` es una fecha (`Timestamp`) que la app renueva a 60 días cada vez que abre; las reglas aceptan hasta 90. Para que
 Firestore borre solo los tokens de teléfonos que ya no se usan, activa una vez la política TTL (la ejecutas tú, no la hace
@@ -214,6 +280,14 @@ escribe en la bandeja del cliente con el mismo id idempotente `n-{id del evento}
 completo con `merge`, así que un documento sin ese campo haría que la escritura lo agregara y las reglas la rechazaran;
 además el traslado copia los documentos tal cual. Las reglas no lo miran: manda la ruta. La colección de primer nivel
 `notificaciones` ya no tiene reglas.
+
+**Push por FCM.** Después de crear la notificación, `notificarOrden` lee `usuarios/{clienteId}/tokensDispositivo` y envía
+con `sendEachForMulticast` (`src/push.js`) un mensaje solo de datos (`orden_id`, `notificacion_id`, `es_ingreso`, `titulo`,
+`mensaje`) con prioridad alta: la app arma la notificación del sistema con la app en segundo plano o cerrada, y usa el id
+de la notificación como id de Android para no duplicarla con el aviso de Firestore. Los tokens que FCM rechaza como
+`registration-token-not-registered` o `invalid-registration-token` se borran. Un fallo del push se registra y no hace
+reintentar el disparador. En el emulador no se envía nada: queda un registro en el log de la función. No hace falta
+configurar secretos: la cuenta de servicio del proyecto ya puede enviar mensajes.
 
 La subcolección se sigue llamando `notificaciones` a propósito: la política TTL de `expiraEn` es por grupo de colecciones
 (`--collection-group=notificaciones`), así que la misma política alcanza a todas las bandejas sin tocarla (ver
@@ -374,13 +448,14 @@ acceso al servicio de Storage; acéptalo.
 
 ### Vencimiento automático de notificaciones y códigos
 
-`notificaciones` (90 días) y `codigosRestablecimiento` (un día después de vencer el código) llevan `expiraEn`, una fecha
+`limitesDni` y `cambiosCorreo` (ver "Consulta de DNI"), `notificaciones` (90 días), `codigosRestablecimiento` y `codigosVerificacion` (un día después de vencer el código) llevan `expiraEn`, una fecha
 (`Timestamp`) que pone el servidor. Para que Firestore los borre solo, activa una vez las políticas TTL (las ejecutas tú;
 ningún script lo hace):
 
 ```bash
 gcloud firestore fields ttls update expiraEn --collection-group=notificaciones --enable-ttl --project=<id-del-proyecto>
 gcloud firestore fields ttls update expiraEn --collection-group=codigosRestablecimiento --enable-ttl --project=<id-del-proyecto>
+gcloud firestore fields ttls update expiraEn --collection-group=codigosVerificacion --enable-ttl --project=<id-del-proyecto>
 ```
 
 La política de `notificaciones` es por grupo de colecciones, así que alcanza a cada bandeja

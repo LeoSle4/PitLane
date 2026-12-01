@@ -27,9 +27,13 @@ const bd = getFirestore();
 const existente = await autenticacion.getUserByEmail(cuenta.correo).catch(() => null);
 const registro = existente ?? await autenticacion.createUser({
   email: cuenta.correo, password: cuenta.contrasena, displayName: `${cuenta.nombres} ${cuenta.apellidos}`,
+  emailVerified: true,
 });
 const id = existente?.customClaims?.usuarioId ?? `u-jefe-${bd.collection('usuarios').doc().id}`;
-await autenticacion.setCustomUserClaims(registro.uid, { usuarioId: id, rol: 'JEFE' });
+// El Jefe nace verificado. Su contraseña cuenta desde ahora solo si no tenía fecha: repetir el script no la renueva.
+await autenticacion.updateUser(registro.uid, { emailVerified: true });
+const contrasenaEn = existente?.customClaims?.contrasenaEn ?? Date.now();
+await autenticacion.setCustomUserClaims(registro.uid, { usuarioId: id, rol: 'JEFE', contrasenaEn });
 // El perfil y la reserva de su DNI (dnis/{dni}) van en la misma transacción: si el DNI ya es de otro usuario, no
 // se escribe nada.
 await bd.runTransaction(async (transaccion) => {

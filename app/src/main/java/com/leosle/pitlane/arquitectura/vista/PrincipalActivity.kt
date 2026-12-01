@@ -98,6 +98,8 @@ class PrincipalActivity : AppCompatActivity(), Navegador {
     override fun onStart() {
         super.onStart()
         MensajesPushService.enPrimerPlano = true
+        // Si la contraseña venció con la app abierta, esto cierra la sesión y se vuelve al acceso
+        if (authViewModel.usuarioActual.value != null) authViewModel.restaurarSesion {}
     }
 
     override fun onStop() {
@@ -292,6 +294,7 @@ class PrincipalActivity : AppCompatActivity(), Navegador {
         tarjeta.txtAvisoTitulo.text = notificacion.titulo
         tarjeta.txtAvisoMensaje.text = notificacion.mensaje
         tarjeta.txtAvisoHora.text = Fechas.hora(notificacion.fechaHora)
+        tarjeta.txtAvisoAccion.visibility = if (notificacion.ordenId != null) View.VISIBLE else View.GONE
         tarjeta.root.alpha = 0f
         tarjeta.root.translationY = -tarjeta.root.height.toFloat().coerceAtLeast(120f)
         tarjeta.root.visibility = View.VISIBLE
@@ -318,7 +321,7 @@ class PrincipalActivity : AppCompatActivity(), Navegador {
 
     /** Guarda el token del dispositivo del usuario y pide el permiso para mostrar notificaciones del sistema. */
     private fun prepararAvisosDelSistema(usuarioId: String) {
-        notificacionViewModel.guardarTokenDispositivo(usuarioId, MensajesPushService.tokenDelDispositivo(this))
+        MensajesPushService.registrarToken(usuarioId)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !MensajesPushService.puedeNotificar(this)) {
             solicitudPermisoAvisos.launch(Manifest.permission.POST_NOTIFICATIONS)
         }

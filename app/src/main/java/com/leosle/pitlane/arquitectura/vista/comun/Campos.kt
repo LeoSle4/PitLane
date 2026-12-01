@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.TextViewCompat
 import androidx.core.widget.addTextChangedListener
 import com.leosle.pitlane.R
+import com.leosle.pitlane.util.SugerenciaDeCorreo
 import com.leosle.pitlane.util.Textos
 
 /** Utilidades para los campos de formulario formados por un EditText y una etiqueta de error debajo. */
@@ -61,6 +62,25 @@ object Campos {
                 anterior?.onFocusChange(vista, tieneFoco)
             }
         }
+    }
+
+    /**
+     * Mientras el dominio del correo escrito sea un error común, muestra en [aviso] la corrección; tocarlo la aplica.
+     * No impide enviar el formulario.
+     */
+    fun sugerirCorreo(campo: EditText, aviso: TextView) {
+        fun actualizar() {
+            val sugerido = SugerenciaDeCorreo.sugerir(campo.text.toString())
+            aviso.visibility = if (sugerido == null) View.GONE else View.VISIBLE
+            if (sugerido != null) aviso.text = aviso.context.getString(R.string.com_sugerencia_correo, sugerido)
+        }
+        campo.addTextChangedListener { actualizar() }
+        aviso.setOnClickListener {
+            val sugerido = SugerenciaDeCorreo.sugerir(campo.text.toString()) ?: return@setOnClickListener
+            campo.setText(sugerido)
+            campo.setSelection(campo.length())
+        }
+        actualizar()
     }
 
     /** Deja el campo de solo lectura con fondo gris y un candado a la derecha. */

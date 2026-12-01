@@ -65,7 +65,7 @@ for c in orden_cols:
     ancho = cfg["ancho_vista"] + (0.5 if c == "NOT" else 0)
     nodo(f"V_{c}", "View", cl[1], "view", ancho, grupo=f"g_{c}")
 nodo("V_NAV", "Android", "NavegacionView", "android", 2.6, linea2="actividades y rutas por rol")
-nodo("V_MSG", "Android", "MensajesPushService", "android", 2.6, linea2="aviso local desde la bandeja")
+nodo("V_MSG", "Android", "ServicioMensajesFcm", "android", 2.6, linea2="FirebaseMessagingService")
 w('    }')
 
 # ---------- VIEWMODEL ----------
@@ -76,7 +76,8 @@ punto("M_vm")
 for c in orden_cols:
     cl = col(c)
     ancho = cfg["ancho_vm"] + (0.9 if c in ("ACC",) else 0) + (1.7 if c == "NOT" else 0)
-    nodo(f"VM_{c}", "ViewModel", cl[2], "vm", ancho, grupo=f"g_{c}")
+    segundo = "ConsultaDniViewModel" if c == "ACC" else ""
+    nodo(f"VM_{c}", "ViewModel", cl[2], "vm", ancho, grupo=f"g_{c}", linea2=segundo)
 w('    }')
 
 # ---------- REPOSITORY ----------
@@ -109,7 +110,7 @@ w('    }')
 
 # ---------- SDK ----------
 w('  FSDK [shape=component, style=filled, fillcolor="#FFF3E0", color="#E65100", fixedsize=true, width=11.4, height=0.95, group="g_eje",')
-w('        label=<<I>«library»</I><BR/>Firebase SDK para Android<BR/>firebase-auth · firebase-firestore · firebase-storage · firebase-functions>];')
+w('        label=<<I>«library»</I><BR/>Firebase SDK para Android<BR/>firebase-auth · firebase-firestore · firebase-storage · firebase-functions · firebase-messaging>];')
 
 # ---------- FIREBASE ----------
 w('    { rank=same;')
@@ -118,9 +119,13 @@ espaciador("spr_nube", 1.8)
 nodo("C_ST", "service", "Cloud Storage", "svc", 2.4, linea2="+ Security Rules")
 nodo("C_AUTH", "service", "Firebase Authentication", "svc", 2.4)
 nodo("C_FS", "service", "Cloud Firestore", "svc", 2.4, linea2="+ Security Rules")
+nodo("C_FCM", "service", "Firebase Cloud Messaging", "svc", 2.4)
 punto("M_nube")
 w('    }')
-nodo("C_FN", "service", "Cloud Functions", "svc", 8.2, linea2="Admin SDK · invocables y disparadores", grupo="g_eje")
+nodo("C_FN", "service", "Cloud Functions", "svc", 8.2, linea2="Admin SDK · invocables, disparadores y envío de push", grupo="g_eje")
+nodo("C_APIS", "external service", "ApisPerú", "svc", 3.2, linea2="consulta de DNI por HTTPS", grupo="g_eje")
+nodo("C_GMAIL", "external service", "Gmail", "svc", 3.2, linea2="códigos por correo (SMTP)")
+w('  { rank=same; C_APIS -> C_GMAIL [style=invis]; }')
 
 # ---------- aristas ----------
 def con_eje(pref, ini, fin, eje):
@@ -138,6 +143,8 @@ for c in orden_cols:
 w('  V_NAV -> VM_ACC; V_NAV -> VM_NOT; V_MSG -> VM_NOT; V_MSG -> VM_ACC;')
 w('  V_ORD -> VM_CLI; V_ORD -> VM_VEH; V_ORD -> VM_SOL; V_ORD -> VM_TEC; V_ORD -> VM_AVA;')
 w('  V_CLI -> VM_VEH; V_SOL -> VM_VEH; V_VEH -> VM_CLI;')
+# los formularios de cliente y técnico consultan el DNI con ConsultaDniViewModel
+w('  V_CLI -> VM_ACC; V_TEC -> VM_ACC;')
 w('  edge [style=solid, arrowhead=none];')
 for c in orden_cols:
     w(f'  VM_{c} -> I_{c}; I_{c} -> R_{c};')
@@ -151,11 +158,14 @@ w('  { rank=same; A_USU -> A_DOC -> A_FOT [style=invis]; }')
 w('  A_USU -> D_USU; A_DOC -> D_DOC; A_FOT -> D_FOT;')
 w('  D_USU -> FSDK; D_DOC -> FSDK [weight=300]; D_FOT -> FSDK;')
 w('  FSDK -> C_ST; FSDK -> C_AUTH; FSDK -> C_FS;')
+w('  FSDK -> C_FCM [dir=both, arrowtail=vee];')
 w('  FSDK -> C_FN;')
 w('  C_FS -> C_FN [dir=both, arrowtail=vee];')
-w('  C_FN -> C_AUTH;')
+w('  C_FN -> C_AUTH; C_FN -> C_FCM;')
+w('  C_FN -> C_APIS;')
+w('  C_FN -> C_GMAIL;')
 # orden horizontal
-w('  { rank=same; spl_nube -> C_ST -> C_AUTH -> M_nube -> C_FS -> spr_nube [style=invis]; }')
+w('  { rank=same; spl_nube -> C_ST -> C_AUTH -> M_nube -> C_FS -> C_FCM -> spr_nube [style=invis]; }')
 w('  M_vista -> M_vm -> M_ifaz -> M_repo -> A_DOC [style=invis];')
 w('  FSDK -> M_nube [style=invis, weight=300]; M_nube -> C_FN [style=invis, weight=300];')
 w('  edge [style=dashed, arrowhead=vee];')

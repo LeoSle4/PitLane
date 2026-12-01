@@ -44,17 +44,22 @@ def cubo(l, t, r, b, estereotipo, nombre, fondo="#FFFFFF", borde="#9E9E9E", gros
 RUTAS = [
     ("A", "Estación de desarrollo → Smartphone", "Instalación del APK (ADB o archivo)"),
     ("B", "Estación de desarrollo → Proyecto Firebase", "firebase deploy: reglas de seguridad, índices y funciones"),
-    ("1", "Smartphone → Authentication", "HTTPS · inicio de sesión, registro y recuperación de contraseña"),
+    ("1", "Smartphone → Authentication", "HTTPS · inicio y cierre de sesión; el registro y la recuperación de contraseña pasan por Cloud Functions"),
     ("2", "Smartphone → Cloud Storage", "HTTPS · subida y lectura de fotos, sujetas a storage.rules"),
     ("3", "Smartphone → Cloud Firestore", "HTTPS/gRPC · lectura, escritura y escucha en tiempo real, sujetas a firestore.rules"),
-    ("4", "Smartphone → Cloud Functions", "HTTPS · funciones invocables: registrar cliente, crear técnico, desactivar y reactivar cuenta, verificar placa, recuperar contraseña con código"),
+    ("4", "Smartphone → Cloud Functions", "HTTPS · funciones invocables: registrar cliente, crear técnico, desactivar y reactivar cuenta, verificar placa, confirmar y corregir el correo, cambiar la contraseña y consultar el DNI"),
     ("5", "Cloud Firestore ↔ Cloud Functions", "Disparadores por escritura y escrituras con Admin SDK (bandeja de avisos, última actividad)"),
     ("6", "Cloud Functions → Authentication", "Admin SDK · crear y desactivar cuentas, asignar rol y claims"),
+    ("7", "Cloud Functions → Firebase Cloud Messaging", "Admin SDK · notificarOrden envía el push de datos a los tokens de usuarios/{id}/tokensDispositivo y borra los inválidos"),
+    ("8", "Firebase Cloud Messaging → Smartphone", "Push (FCM) · FirebaseMessagingService muestra la notificación con la app en segundo plano o cerrada"),
+    ("9", "Cloud Functions → ApisPerú", "HTTPS · consultarDni pide los nombres de un DNI con el token APISPERU_TOKEN, que nunca llega a la app"),
+    ("10", "Cloud Functions → Gmail", "SMTP · nodemailer envía los códigos de 6 dígitos (confirmar el correo y recuperar la contraseña) con CORREO_REMITENTE y CORREO_CLAVE_APP"),
 ]
 NOTAS = [
     ("Proyecto", "Plan Blaze (lo exigen Storage y Functions) con alerta de presupuesto de USD 1"),
     ("Región", "Funciones en southamerica-west1 (Santiago), la más cercana a Lima; la región de Firestore no se puede cambiar después"),
-    ("Avisos", "notificarOrden escribe en usuarios/{id}/notificaciones; la app escucha su bandeja y muestra el aviso local (sin Cloud Messaging)"),
+    ("Avisos", "notificarOrden escribe en usuarios/{id}/notificaciones y envía un push por Firebase Cloud Messaging a los tokens FCM del cliente (tokensDispositivo)"),
+    ("DNI", "ApisPerú es un servicio externo (cuota gratuita de 1000 consultas al mes); limitesDni admite 5 por hora y 10 al día por origen, y 30 al día en total"),
 ]
 
 def insignia(x, y, txt):
@@ -88,7 +93,7 @@ def construir(esp, salida):
     # teléfono: entorno de ejecución dentro de la caja del dispositivo
     env = caja(n, ["APK", "GPS"], M)
     env = (env[0], env[1] - ETQ, env[2], env[3] + 4)
-    anc = caja(n, ["p1", "p2", "p3", "p4"], 0)
+    anc = caja(n, ["p1", "p2", "p3", "p4", "p5"], 0)
     dev = (min(env[0] - M, anc[0] - M), env[1] - ETQ - M + 6, max(env[2] + M, anc[2] + M), cy("p4"))
     # servicios de Firebase (todos con la misma altura)
     arriba, abajo = cy("T_ST"), cy("Bb_FS")
@@ -98,13 +103,19 @@ def construir(esp, salida):
     st = servicio(["A_FOTOS", "A_SRULES"])
     fs = servicio(["DB", "A_RULES"])
     au = servicio(["A_USERS"])
+    fc = servicio(["A_FCM"])
     # Cloud Functions
-    mitad = max(abs(cx("A_FN") - cx(k)) for k in ("T4", "T5", "T6")) + M
+    mitad = max(abs(cx("A_FN") - cx(k)) for k in ("T4", "T5", "T6", "T7")) + M
     mitad = max(mitad, (n["A_FN"][2] - n["A_FN"][0]) / 2 + M)
     fn = (cx("A_FN") - mitad, cy("T4"), cx("A_FN") + mitad, n["A_FN"][3] + M)
     # proyecto Firebase
     proy = (min(st[0], fn[0], cx("pB") - 24) - M, cy("pB"),
-            max(au[2], fn[2]) + M + D, fn[3] + M)
+            max(fc[2], au[2], fn[2]) + M + D, fn[3] + M)
+
+    # ApisPerú: servicio externo, a la derecha del proyecto y a la altura de Cloud Functions
+    medio = (fn[1] + fn[3]) / 2
+    ext = (proy[2] + 70, medio - 90, proy[2] + 290, medio - 8)
+    gmail = (ext[0], medio + 8, ext[2], medio + 90)
 
     # paquete del proyecto
     capas.append(f'<rect x="{proy[0]:.1f}" y="{proy[1]:.1f}" width="{proy[2]-proy[0]:.1f}" height="{proy[3]-proy[1]:.1f}" rx="8" fill="#FFFFFF" stroke="#9E9E9E" stroke-width="1.2"/>')
@@ -113,9 +124,17 @@ def construir(esp, salida):
     capas += cubo(*ws, "«workstation»", "Estación de desarrollo", fondo="#F3E5F5", borde="#6A1B9A")
     capas += cubo(*dev, "«device»", "Smartphone Android [1..*]", fondo="#E3F2FD", borde="#1565C0")
     capas += cubo(*env, "«execution environment»", "Android 8.0 (API 26) o superior", fondo="#FFFFFF", borde="#1565C0")
-    for rect, nombre in ((st, "Cloud Storage"), (fs, "Cloud Firestore"), (au, "Firebase Authentication")):
+    for rect, nombre in ((st, "Cloud Storage"), (fs, "Cloud Firestore"), (au, "Firebase Authentication"), (fc, "Firebase Cloud Messaging")):
         capas += cubo(*rect, "«Firebase PaaS»", nombre, fondo="#FAFAFA", borde="#616161")
     capas += cubo(*fn, "«Firebase · execution environment»", "Cloud Functions", fondo="#FAFAFA", borde="#616161")
+
+    capas += cubo(*ext, "«external service»", "ApisPerú", fondo="#FFFDE7", borde="#F9A825")
+    capas.append(f'<text x="{(ext[0]+ext[2])/2:.1f}" y="{ext[1]+62:.1f}" text-anchor="middle" font-family="Arial" font-size="12">API REST de consulta de DNI</text>')
+    capas += cubo(*gmail, "«external service»", "Gmail", fondo="#FFFDE7", borde="#F9A825")
+    capas.append(f'<text x="{(gmail[0]+gmail[2])/2:.1f}" y="{gmail[1]+62:.1f}" text-anchor="middle" font-family="Arial" font-size="12">Servidor SMTP de correo</text>')
+    y9, y10 = medio - 45, medio + 53
+    for y in (y9, y10):
+        capas.append(f'<line x1="{fn[2]+D:.1f}" y1="{y:.1f}" x2="{ext[0]:.1f}" y2="{y:.1f}" stroke="#424242" stroke-width="1.2"/>')
 
     # ruta (A): línea recta entre estación y teléfono
     y0 = cy("A_BUILD")
@@ -123,7 +142,7 @@ def construir(esp, salida):
     linea_a = f'<line x1="{xa:.1f}" y1="{y0:.1f}" x2="{xb:.1f}" y2="{y0:.1f}" stroke="#424242" stroke-width="1.2"/>'
     solape = xb - xa
 
-    cont = (min(ws[0], dev[0], proy[0]), min(ws[1], dev[1], proy[1]), max(ws[2] + D, dev[2] + D, proy[2]), proy[3])
+    cont = (min(ws[0], dev[0], proy[0]), min(ws[1], dev[1], proy[1]), max(ws[2] + D, dev[2] + D, ext[2] + D), proy[3])
     ccx = (cont[0] + cont[2]) / 2
     titulo = [f'<text x="{ccx:.1f}" y="{cont[1]-58:.1f}" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="20">Diagrama de Despliegue</text>',
               f'<text x="{ccx:.1f}" y="{cont[1]-34:.1f}" text-anchor="middle" font-family="Arial" font-size="15">Aplicación móvil para la recepción y seguimiento de reparaciones de vehículos en Servicio Eléctrico Freddy</text>']
@@ -131,8 +150,10 @@ def construir(esp, salida):
     # números de ruta
     ins = []
     ins += insignia((xa + xb) / 2, y0, "A")
+    ins += insignia((proy[2] + D + ext[0]) / 2, y9, "9")
+    ins += insignia((proy[2] + D + ext[0]) / 2, y10, "10")
     etiquetas = {("A_WS", "pB"): "B", ("p1", "T_AUTH"): "1", ("p2", "T_ST"): "2", ("p3", "T_FS"): "3", ("p4", "T4"): "4",
-                 ("Bb_FS", "T5"): "5", ("Bb_AUTH", "T6"): "6"}
+                 ("Bb_FS", "T5"): "5", ("Bb_AUTH", "T6"): "6", ("Bb_FCM", "T7"): "7", ("p5", "T_FCM"): "8"}
     for k, e in etiquetas.items():
         x, y = punto_medio_vertical(ar[k])
         if e == "4":  # cruza la fila de servicios: la insignia va en el tramo libre sobre ellos

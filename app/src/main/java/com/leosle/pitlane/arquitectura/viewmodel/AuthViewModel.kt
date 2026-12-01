@@ -1,5 +1,6 @@
 package com.leosle.pitlane.arquitectura.viewmodel
 
+import androidx.lifecycle.viewModelScope
 import com.leosle.pitlane.Dependencias
 import com.leosle.pitlane.modelo.DatosRegistroCliente
 import com.leosle.pitlane.modelo.Usuario
@@ -23,9 +24,20 @@ class AuthViewModel(
     fun iniciarSesion(correo: String, contrasena: String, alTerminar: (Resultado<Usuario>) -> Unit) =
         ejecutar({ repositorio.iniciarSesion(correo, contrasena) }, alTerminar)
 
-    /** Crea la cuenta del cliente y abre su sesión. */
-    fun registrarCliente(datos: DatosRegistroCliente, alTerminar: (Resultado<Usuario>) -> Unit) =
+    /** Crea la cuenta del cliente; para ingresar debe confirmar antes su correo. */
+    fun registrarCliente(datos: DatosRegistroCliente, alTerminar: (Resultado<Unit>) -> Unit) =
         ejecutar({ repositorio.registrarCliente(datos) }, alTerminar)
+
+    /** Corrección del correo de una cuenta sin confirmar; su resultado sobrevive a la recreación de la pantalla. */
+    val correccionDeCorreo = CorreccionDeCorreo(viewModelScope, repositorio::corregirCorreo)
+
+    /** Pide que se envíe al correo el código para confirmarlo. */
+    fun solicitarCodigoDeVerificacion(correo: String, alTerminar: (Resultado<Unit>) -> Unit) =
+        ejecutar({ repositorio.solicitarCodigoDeVerificacion(correo) }, alTerminar)
+
+    /** Confirma el correo con el código recibido. */
+    fun verificarCorreo(correo: String, codigo: String, alTerminar: (Resultado<Unit>) -> Unit) =
+        ejecutar({ repositorio.verificarCorreo(correo, codigo) }, alTerminar)
 
     /** Pide que se envíe al correo el código para restablecer la contraseña. */
     fun solicitarCodigoDeRestablecimiento(correo: String, alTerminar: (Resultado<Unit>) -> Unit) =

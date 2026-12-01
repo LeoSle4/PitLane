@@ -15,11 +15,21 @@ export const bd = getFirestore();
 export const autenticacion = getAuth();
 export { FieldValue, HttpsError, Timestamp };
 
-/** Devuelve el usuarioId y el rol de quien llama, o rechaza si no tiene sesión con los reclamos del servidor. */
+/** Tiempo que vale una contraseña antes de exigir cambiarla; las reglas de Firestore y Storage usan el mismo. */
+export const VIGENCIA_CONTRASENA_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Devuelve el usuarioId y el rol de quien llama. Rechaza si no tiene sesión con los reclamos del servidor, si no
+ * verificó su correo o si su contraseña venció.
+ */
 export function sesion(request) {
   const token = request.auth?.token;
   if (!token || typeof token.usuarioId !== 'string' || typeof token.rol !== 'string') {
     throw new HttpsError('unauthenticated', 'Inicia sesión para continuar');
+  }
+  if (token.email_verified !== true) throw new HttpsError('unauthenticated', 'Confirma tu correo para continuar');
+  if (!(Date.now() - token.contrasenaEn < VIGENCIA_CONTRASENA_MS)) {
+    throw new HttpsError('unauthenticated', 'Tu contraseña venció. Cámbiala para continuar');
   }
   return { usuarioId: token.usuarioId, rol: token.rol };
 }

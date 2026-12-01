@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "firebase emulators:exec --only auth,firestore,functions --project demo-pitlane \"node --test --test-concurrency=1 test/*.test.mjs\"",
-    "pretest": "node scripts/secretosDePrueba.mjs"
+    "pretest": "node scripts/secretosDePrueba.mjs && node -e \"const fs=require('node:fs');if(!/^APISPERU_TOKEN=/m.test(fs.readFileSync('.secret.local','utf8')))fs.appendFileSync('.secret.local','\\nAPISPERU_TOKEN=token-de-prueba\\n')\""
   },
   "dependencies": {
     "firebase-admin": "14.5.0",
