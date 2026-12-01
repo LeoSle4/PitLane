@@ -4,15 +4,19 @@ Aplicación Android en Kotlin para la recepción y el seguimiento de reparacione
 
 Proyecto de un curso académico de desarrollo móvil.
 
+<p align="center">
+  <img src="capturas/recorrido.gif" width="270" alt="Recorrido por la app: panel del Jefe de Taller, avances del técnico y seguimiento del cliente">
+</p>
+
 ## Capturas
 
 | Jefe de Taller | Cliente | Técnico |
 |:---:|:---:|:---:|
-| <img src="capturas/jefe-panel.png" width="250" alt="Panel de órdenes del Jefe de Taller"> | <img src="capturas/cliente-estado-orden.png" width="250" alt="Estado de la orden visto por el cliente"> | <img src="capturas/tecnico-mis-ordenes.png" width="250" alt="Órdenes asignadas al técnico"> |
+| <img src="capturas/jefe-panel.png" width="260" alt="Panel de órdenes del Jefe de Taller"> | <img src="capturas/cliente-estado-orden.png" width="260" alt="Estado de la orden visto por el cliente"> | <img src="capturas/tecnico-mis-ordenes.png" width="260" alt="Órdenes asignadas al técnico"> |
 | Panel de órdenes | Estado de la orden | Órdenes asignadas |
-| <img src="capturas/jefe-detalle-orden.png" width="250" alt="Detalle de una orden lista para recoger"> | <img src="capturas/cliente-linea-tiempo.png" width="250" alt="Línea de tiempo de la orden"> | <img src="capturas/tecnico-detalle-orden.png" width="250" alt="Detalle de la orden para el técnico"> |
+| <img src="capturas/jefe-detalle-orden.png" width="260" alt="Detalle de una orden lista para recoger"> | <img src="capturas/cliente-linea-tiempo.png" width="260" alt="Línea de tiempo de la orden"> | <img src="capturas/tecnico-detalle-orden.png" width="260" alt="Detalle de la orden para el técnico"> |
 | Detalle y entrega | Línea de tiempo | Detalle de la orden |
-| <img src="capturas/jefe-solicitudes.png" width="250" alt="Solicitudes de atención pendientes"> | <img src="capturas/cliente-avisos.png" width="250" alt="Bandeja de avisos del cliente"> | <img src="capturas/tecnico-avances.png" width="250" alt="Hallazgos y trabajos registrados"> |
+| <img src="capturas/jefe-solicitudes.png" width="260" alt="Solicitudes de atención pendientes"> | <img src="capturas/cliente-avisos.png" width="260" alt="Bandeja de avisos del cliente"> | <img src="capturas/tecnico-avances.png" width="260" alt="Hallazgos y trabajos registrados"> |
 | Solicitudes pendientes | Avisos | Avances |
 
 Las capturas se tomaron contra los emuladores locales de Firebase y todos sus datos son ficticios.
