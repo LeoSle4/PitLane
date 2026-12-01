@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Aviso emergente de una notificación: origen y hora, título, mensaje y, si abre una orden, la acción visible. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/mcvAvisoPush"
@@ -9,57 +10,84 @@
     android:elevation="12dp"
     android:focusable="true"
     android:visibility="gone"
-    app:cardBackgroundColor="@color/vidrio_fondo">
+    app:cardBackgroundColor="@color/superficie"
+    app:cardCornerRadius="20dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="14dp">
-
-        <FrameLayout
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@drawable/fondo_punto_primario">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_notificacion"
-                app:tint="@color/sobre_primario" />
-        </FrameLayout>
+        android:orientation="vertical"
+        android:padding="@dimen/espacio_16">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/fondo_punto_primario">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_notificacion"
+                    app:tint="@color/sobre_primario" />
+            </FrameLayout>
 
             <TextView
-                android:id="@+id/txtAvisoTitulo"
-                style="@style/Texto.Subtitulo"
-                android:layout_width="match_parent"
+                style="@style/Texto.Etiqueta"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:maxLines="1" />
+                android:layout_marginStart="@dimen/espacio_8"
+                android:layout_weight="1"
+                android:text="@string/app_name"
+                android:textColor="@color/texto_secundario" />
 
             <TextView
-                android:id="@+id/txtAvisoMensaje"
-                style="@style/Texto.Secundario"
-                android:layout_width="match_parent"
+                android:id="@+id/txtAvisoHora"
+                style="@style/Texto.Pie"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="2" />
+                android:layout_marginStart="@dimen/espacio_8" />
         </LinearLayout>
 
         <TextView
-            android:id="@+id/txtAvisoHora"
-            style="@style/Texto.Pie"
+            android:id="@+id/txtAvisoTitulo"
+            style="@style/Texto.Subtitulo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:ellipsize="end"
+            android:maxLines="2" />
+
+        <TextView
+            android:id="@+id/txtAvisoMensaje"
+            style="@style/Texto.Secundario"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="3" />
+
+        <TextView
+            android:id="@+id/txtAvisoAccion"
+            style="@style/Texto.Etiqueta"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp" />
+            android:layout_gravity="end"
+            android:layout_marginTop="12dp"
+            android:drawablePadding="4dp"
+            android:gravity="center_vertical"
+            android:text="@string/aviso_ver_orden"
+            android:textColor="@color/primario"
+            android:textSize="14sp"
+            android:visibility="gone"
+            app:drawableEndCompat="@drawable/ic_arrow_right"
+            app:drawableTint="@color/primario" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
