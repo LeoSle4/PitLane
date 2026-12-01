@@ -22,6 +22,15 @@ Aplicación Android para la recepción y el seguimiento de reparaciones de vehí
 | **Cliente** | Registrarse, administrar su perfil y sus vehículos, enviar solicitudes de atención con fotos, seguir el estado de su orden (línea de tiempo, hallazgos, comprobante de ingreso y constancia de entrega) y recibir avisos. |
 | **Técnico** | Ver las órdenes que tiene asignadas, iniciar la reparación, registrar hallazgos y trabajos realizados con fotos y marcar el vehículo como listo. |
 
+Acceso y cuentas:
+
+- Confirmación del correo con un código de 6 dígitos, con opción de corregir un correo mal escrito antes de confirmarlo y sugerencia cuando el dominio parece equivocado.
+- Contraseña con vigencia de 30 días y sin repetir la actual; recuperación con un código enviado por correo.
+- Al escribir el DNI, los nombres y apellidos se completan solos (consulta con límite de uso).
+- Avisos en la bandeja de la app y como notificación push aunque la app esté cerrada.
+
+Servicios externos, usados solo desde Cloud Functions: **ApisPerú** (consulta de DNI) y **Gmail** (envío de los códigos). Los avisos push usan Firebase Cloud Messaging.
+
 Reglas de negocio que se hacen cumplir en los repositorios, entre otras:
 
 - **RN-06:** solo el Jefe crea, edita, anula y entrega órdenes.
@@ -71,16 +80,16 @@ La app sigue **MVVM + Repository**. Todo el patrón vive en una sola carpeta, `a
 
 ## Requisitos funcionales
 
-**61 historias de usuario** (143 puntos), derivadas de los tres procesos:
+**67 historias de usuario** (157 puntos), derivadas de los tres procesos:
 
 | Prioridad | Historias | Puntos |
 |---|---|---|
-| Must | 34 | 90 |
-| Should | 23 | 46 |
-| Could | 4 | 7 |
-| **Total** | **61** | **143** |
+| Must | 36 | 95 |
+| Should | 26 | 54 |
+| Could | 5 | 8 |
+| **Total** | **67** | **157** |
 
-Por rol: Jefe de Taller 27 · Cliente 22 · Técnico 9 · Todos 3.
+Por rol: Jefe de Taller 28 · Cliente 22 · Técnico 9 · Todos 8.
 
 ## Cómo ejecutarla
 
@@ -103,7 +112,7 @@ Las cuentas son reales. El primer Jefe de Taller se crea una sola vez con el scr
 ./gradlew :app:testDebugUnitTest
 ```
 
-Hay 113 pruebas unitarias: las reglas de negocio de los repositorios (`ReglasDeNegocioTest`, que usa una base de datos en memoria en lugar de Firebase), los mapeadores y el alcance por rol de Firebase, los validadores de formularios y las utilidades de texto. Las reglas de seguridad y las funciones del servidor tienen sus propias pruebas en el emulador (`firebase/`).
+Hay 243 pruebas unitarias: las reglas de negocio de los repositorios (`ReglasDeNegocioTest`, que usa una base de datos en memoria en lugar de Firebase), los mapeadores y el alcance por rol de Firebase, los validadores de formularios y las utilidades de texto. Las reglas de seguridad y las funciones del servidor tienen sus propias pruebas en el emulador (`firebase/`).
 
 ## Estructura del repositorio
 
@@ -117,7 +126,7 @@ app/src/main/java/com/leosle/pitlane/
 │  └─ datasource/       interfaces de acceso a datos
 │     └─ firebase/      implementación sobre Firebase
 ├─ modelo/              entidades, enumeraciones y proyecciones
-├─ util/                Resultado, Validador, Fechas, Textos, Reloj
+├─ util/                Resultado, Validador, Busqueda, Fechas, Textos, Reloj, ReglasDeAcceso, SugerenciaDeCorreo
 ├─ Dependencias.kt      raíz de composición
 └─ AplicacionPitLane.kt
 firebase/               reglas de seguridad, Cloud Functions y sus pruebas

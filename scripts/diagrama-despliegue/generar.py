@@ -57,7 +57,7 @@ w(f'  M6 [shape=box, {T}, fixedsize=true, width=0.5, height=0.1, label="", group
 artefacto("DB", "BD NoSQL · TTL\\ncolecciones, subcolecciones\\ny reservas de valores", 2.6, 1.1, "g_fs", forma="cylinder", fondo="#E8F5E9", borde="#2E7D32")
 artefacto("A_RULES", "firestore.rules\\nfirestore.indexes.json", 2.1, 0.7)
 w(f'  g2 [shape=box, {T}, fixedsize=true, width=0.35, height=0.1, label=""];')
-artefacto("A_USERS", "Cuentas de usuario\\n(correo y contraseña)\\nclaims: usuarioId, rol", 2.4, 1.0, "g_auth")
+artefacto("A_USERS", "Cuentas de usuario\\n(correo y contraseña)\\nclaims: usuarioId, rol,\\ncontrasenaEn", 2.4, 1.2, "g_auth")
 w(f'  g3 [shape=box, {T}, fixedsize=true, width=0.35, height=0.1, label=""];')
 artefacto("A_FCM", "Mensajes de datos (push)\\na los tokens de\\ntokensDispositivo", 2.4, 1.0, "g_fcm")
 fila("A_FOTOS", "A_SRULES", "g1", "M6", "DB", "A_RULES", "g2", "A_USERS", "g3", "A_FCM")
@@ -73,7 +73,7 @@ for a, g in (("T4", "g_eje"), ("T5", "g_fs"), ("T6", "g_auth"), ("T7", "g_fcm"))
 fila("T4", "T5", "T6", "T7")
 
 # r9: artefacto de Cloud Functions
-artefacto("A_FN", "index.js · Node.js 22 · firebase-admin\\ninvocables: registrarCliente, crearTecnico, desactivarCuenta,\\nreactivarCuenta, verificarPlaca, solicitarCodigo,\\nrestablecerContrasena\\ndisparadores de Firestore: notificarOrden (envía el push por FCM),\\nactividadPorOrden, actividadPorSolicitud", 5.6, 1.9, "g_fs")
+artefacto("A_FN", "index.js · Node.js 22 · firebase-admin\\ninvocables: registrarCliente, crearTecnico, desactivarCuenta,\\nreactivarCuenta, verificarPlaca, solicitarCodigo,\\nrestablecerContrasena, solicitarCodigoVerificacion, verificarCorreo,\\ncorregirCorreo, consultarDni\\ndisparadores de Firestore: notificarOrden (envía el push por FCM),\\nactividadPorOrden, actividadPorSolicitud", 5.6, 2.1, "g_fs")
 
 # alineación vertical (invisibles)
 w('  edge [style=invis];')

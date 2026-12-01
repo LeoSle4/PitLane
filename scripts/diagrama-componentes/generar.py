@@ -76,7 +76,8 @@ punto("M_vm")
 for c in orden_cols:
     cl = col(c)
     ancho = cfg["ancho_vm"] + (0.9 if c in ("ACC",) else 0) + (1.7 if c == "NOT" else 0)
-    nodo(f"VM_{c}", "ViewModel", cl[2], "vm", ancho, grupo=f"g_{c}")
+    segundo = "ConsultaDniViewModel" if c == "ACC" else ""
+    nodo(f"VM_{c}", "ViewModel", cl[2], "vm", ancho, grupo=f"g_{c}", linea2=segundo)
 w('    }')
 
 # ---------- REPOSITORY ----------
@@ -122,6 +123,9 @@ nodo("C_FCM", "service", "Firebase Cloud Messaging", "svc", 2.4)
 punto("M_nube")
 w('    }')
 nodo("C_FN", "service", "Cloud Functions", "svc", 8.2, linea2="Admin SDK · invocables, disparadores y envío de push", grupo="g_eje")
+nodo("C_APIS", "external service", "ApisPerú", "svc", 3.2, linea2="consulta de DNI por HTTPS", grupo="g_eje")
+nodo("C_GMAIL", "external service", "Gmail", "svc", 3.2, linea2="códigos por correo (SMTP)")
+w('  { rank=same; C_APIS -> C_GMAIL [style=invis]; }')
 
 # ---------- aristas ----------
 def con_eje(pref, ini, fin, eje):
@@ -139,6 +143,8 @@ for c in orden_cols:
 w('  V_NAV -> VM_ACC; V_NAV -> VM_NOT; V_MSG -> VM_NOT; V_MSG -> VM_ACC;')
 w('  V_ORD -> VM_CLI; V_ORD -> VM_VEH; V_ORD -> VM_SOL; V_ORD -> VM_TEC; V_ORD -> VM_AVA;')
 w('  V_CLI -> VM_VEH; V_SOL -> VM_VEH; V_VEH -> VM_CLI;')
+# los formularios de cliente y técnico consultan el DNI con ConsultaDniViewModel
+w('  V_CLI -> VM_ACC; V_TEC -> VM_ACC;')
 w('  edge [style=solid, arrowhead=none];')
 for c in orden_cols:
     w(f'  VM_{c} -> I_{c}; I_{c} -> R_{c};')
@@ -156,6 +162,8 @@ w('  FSDK -> C_FCM [dir=both, arrowtail=vee];')
 w('  FSDK -> C_FN;')
 w('  C_FS -> C_FN [dir=both, arrowtail=vee];')
 w('  C_FN -> C_AUTH; C_FN -> C_FCM;')
+w('  C_FN -> C_APIS;')
+w('  C_FN -> C_GMAIL;')
 # orden horizontal
 w('  { rank=same; spl_nube -> C_ST -> C_AUTH -> M_nube -> C_FS -> C_FCM -> spr_nube [style=invis]; }')
 w('  M_vista -> M_vm -> M_ifaz -> M_repo -> A_DOC [style=invis];')

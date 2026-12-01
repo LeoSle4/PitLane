@@ -180,6 +180,9 @@ ARBOL = [
     ("numerosOrden/{numero}", "reserva del número (se escribe con la ORDEN)", "apoyo"),
     ("contadores/ordenes", "genera el siguiente número (transacción)", "apoyo"),
     ("codigosRestablecimiento/{id}", "solo el servidor · TTL", "apoyo"),
+    ("codigosVerificacion/{id}", "solo el servidor · TTL", "apoyo"),
+    ("limitesDni/{id}", "contadores de consultas del DNI · solo el servidor · TTL", "apoyo"),
+    ("cambiosCorreo/{uid}", "cerrojo y correcciones de correo · solo el servidor · TTL", "apoyo"),
 ]
 
 
@@ -191,7 +194,7 @@ def arbol(c, x0, y0):
         c.formas.append(f'<rect x="{x0}" y="{y - 12}" width="16" height="16" fill="{colores[tipo]}" stroke="{TINTA}"/>')
         c.texto(x0 + 28, y - 4, ruta, 13.5, "bold" if tipo in ("col", "apoyo") else "normal", ancla="start", fam=MONO, capa=c.formas)
         c.texto(x0 + 400, y - 4, que, 13, color="#334155", ancla="start", capa=c.formas)
-        y += 27
+        y += 24
     leyenda = [("col", "colección"), ("sub", "subcolección: documentos bajo su dueño"), ("emb", "embebido: dentro del documento"),
                ("apoyo", "reserva o apoyo")]
     for i, (tipo, texto) in enumerate(leyenda):
