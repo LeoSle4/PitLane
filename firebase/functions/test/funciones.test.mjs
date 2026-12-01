@@ -47,8 +47,8 @@ const cuentasCon = async (correo) => (await autenticacion.listUsers()).users.fil
 
 /** Crea una cuenta con sus reclamos y su perfil, como lo haría el servidor. */
 async function crearCuenta(id, rol, correo, extra = {}) {
-  const registro = await autenticacion.createUser({ email: correo, password: CLAVE });
-  await autenticacion.setCustomUserClaims(registro.uid, { usuarioId: id, rol });
+  const registro = await autenticacion.createUser({ email: correo, password: CLAVE, emailVerified: true });
+  await autenticacion.setCustomUserClaims(registro.uid, { usuarioId: id, rol, contrasenaEn: Date.now() });
   await bd.collection('usuarios').doc(id).set({
     nombres: `Nombre ${id}`, apellidos: 'Apellido', dni: `9${id.replace(/\D/g, '').padStart(7, '0')}`, telefono: '987654321',
     correo, rol, activo: true, tieneCuenta: true, authUid: registro.uid, acceso: [id], ...extra,
@@ -97,6 +97,8 @@ describe('registrarCliente', () => {
     assert.ok(token, 'la cuenta nueva debe poder iniciar sesión');
     assert.equal(reclamos(token).usuarioId, resultado.id);
     assert.equal(reclamos(token).rol, 'CLIENTE');
+    assert.equal(reclamos(token).email_verified, false);
+    assert.ok(Date.now() - reclamos(token).contrasenaEn < 60_000);
   });
 
   it('rechaza datos inválidos con el mensaje de la app', async () => {
@@ -399,7 +401,12 @@ describe('restablecer la contraseña con un código', () => {
     assert.equal((await restablecer()).error, undefined);
     assert.ok(await iniciarSesion(correo, 'NuevaClave9'), 'debe entrar con la contraseña nueva');
     assert.equal(await iniciarSesion(correo, CLAVE), null);
-    assert.equal((await registro().get()).exists, false);
+    const nuevos = reclamos(await iniciarSesion(correo, 'NuevaClave9'));
+    assert.equal(nuevos.usuarioId, 'c1');
+    assert.equal(nuevos.rol, 'CLIENTE');
+    assert.equal(nuevos.email_verified, true);
+    assert.ok(Date.now() - nuevos.contrasenaEn < 60_000);
+    assert.equal((await registro().get()).data().hash, '');
     assert.deepEqual((await restablecer()).error,
       { estado: 'FAILED_PRECONDITION', mensaje: 'El código venció o no es válido. Pide uno nuevo' });
   });
@@ -431,11 +438,255 @@ describe('restablecer la contraseña con un código', () => {
     assert.equal((await registro().get()).data().intentos, 0);
   });
 
+  it('rechaza repetir la contraseña actual sin renovar su plazo, y el código sigue sirviendo', async () => {
+    const { uid } = await autenticacion.getUserByEmail(correo);
+    const vencida = Date.now() - 31 * 86_400_000;
+    await autenticacion.setCustomUserClaims(uid, { usuarioId: 'c1', rol: 'CLIENTE', contrasenaEn: vencida });
+    await sembrarCodigo();
+    assert.deepEqual((await restablecer({ contrasena: CLAVE })).error,
+      { estado: 'INVALID_ARGUMENT', mensaje: 'La contraseña nueva debe ser distinta de la actual' });
+    assert.equal(reclamos(await iniciarSesion(correo)).contrasenaEn, vencida);
+    assert.equal((await restablecer()).error, undefined);
+    assert.ok(reclamos(await iniciarSesion(correo, 'NuevaClave9')).contrasenaEn > vencida);
+  });
+
+  it('sin el código correcto no revela si la contraseña es la actual', async () => {
+    await sembrarCodigo();
+    assert.deepEqual((await restablecer({ codigo: '000000', contrasena: CLAVE })).error,
+      { estado: 'INVALID_ARGUMENT', mensaje: 'El código no es correcto' });
+  });
+
   it('una cuenta desactivada no puede restablecer su contraseña', async () => {
     const { uid } = await autenticacion.getUserByEmail(correo);
     await autenticacion.updateUser(uid, { disabled: true });
     await sembrarCodigo();
     assert.deepEqual((await restablecer()).error,
       { estado: 'FAILED_PRECONDITION', mensaje: 'Tu cuenta está desactivada. Comunícate con el taller' });
+  });
+});
+
+describe('confirmar el correo con un código', () => {
+  const correo = 'ana@correo.com';
+  const registro = () => bd.collection('codigosVerificacion').doc(idDeCorreo(correo));
+  const sembrarCodigo = (extra = {}) => registro().set({
+    hash: cifrarCodigo(correo, '123456'), expira: Date.now() + 600_000, intentos: 0, enviadoEn: Date.now(), ...extra,
+  });
+  const verificar = (datos) => llamar('verificarCorreo', { correo, codigo: '123456', ...datos });
+
+  beforeEach(async () => { await llamar('registrarCliente', datosCliente()); });
+
+  it('pedir el código guarda solo su versión cifrada y no deja pedir otro antes de un minuto', async () => {
+    assert.deepEqual((await llamar('solicitarCodigoVerificacion', { correo })).resultado, { enviado: true });
+    assert.match((await registro().get()).data().hash, /^[0-9a-f]{64}$/);
+    assert.equal((await llamar('solicitarCodigoVerificacion', { correo })).error.estado, 'FAILED_PRECONDITION');
+  });
+
+  it('responde igual para un correo sin cuenta', async () => {
+    assert.deepEqual((await llamar('solicitarCodigoVerificacion', { correo: 'nadie@correo.com' })).resultado, { enviado: true });
+  });
+
+  it('con el código correcto verifica el correo y borra el código', async () => {
+    await sembrarCodigo();
+    assert.equal((await verificar()).error, undefined);
+    assert.equal(reclamos(await iniciarSesion(correo)).email_verified, true);
+    assert.equal((await registro().get()).data().hash, '');
+  });
+
+  it('un código incorrecto no verifica y suma un intento', async () => {
+    await sembrarCodigo();
+    assert.deepEqual((await verificar({ codigo: '000000' })).error,
+      { estado: 'INVALID_ARGUMENT', mensaje: 'El código no es correcto' });
+    assert.equal((await registro().get()).data().intentos, 1);
+    assert.equal(reclamos(await iniciarSesion(correo)).email_verified, false);
+  });
+
+  it('un código de restablecimiento no sirve para verificar el correo', async () => {
+    await bd.collection('codigosRestablecimiento').doc(idDeCorreo(correo)).set({
+      hash: cifrarCodigo(correo, '123456'), expira: Date.now() + 600_000, intentos: 0, enviadoEn: Date.now(),
+    });
+    assert.equal((await verificar()).error.estado, 'FAILED_PRECONDITION');
+  });
+
+  it('las funciones con sesión rechazan un correo sin verificar', async () => {
+    const token = await iniciarSesion(correo);
+    assert.equal((await llamar('verificarPlaca', { placa: 'ABC-123' }, token)).error.estado, 'UNAUTHENTICATED');
+  });
+});
+
+describe('corregir el correo sin verificar', () => {
+  const correo = 'ana@gmial.com';
+  const nuevo = 'ana@gmail.com';
+  const GENERICO = {
+    estado: 'FAILED_PRECONDITION',
+    mensaje: 'No se pudo corregir el correo. Revisa tu contraseña; si ya confirmaste tu correo, inicia sesión',
+  };
+  const codigoDe = (direccion, coleccion = 'codigosVerificacion') => bd.collection(coleccion).doc(idDeCorreo(direccion));
+  const corregir = (datos) => llamar('corregirCorreo', { correo, contrasena: CLAVE, correoNuevo: nuevo, ...datos });
+  const perfilCon = async (id) => (await bd.collection('usuarios').doc(id).get()).data();
+  let id;
+  beforeEach(async () => { id = (await llamar('registrarCliente', datosCliente({ correo }))).resultado.id; });
+
+  it('con la contraseña de la cuenta cambia el correo en Authentication y en el perfil', async () => {
+    assert.deepEqual((await corregir({ correo: ' Ana@Gmial.com ', correoNuevo: ' Ana@Gmail.com ' })).resultado,
+      { corregido: true, codigoEnviado: true });
+    assert.equal(await cuentasCon(correo), 0);
+    assert.equal((await perfilCon(id)).correo, nuevo);
+    const token = await iniciarSesion(nuevo);
+    assert.equal(reclamos(token).usuarioId, id);
+    assert.equal(reclamos(token).email_verified, false);
+  });
+
+  it('invalida los códigos del correo anterior y envía uno al nuevo, con la espera de un minuto', async () => {
+    await llamar('solicitarCodigoVerificacion', { correo });
+    await llamar('solicitarCodigo', { correo });
+    await corregir();
+    for (const coleccion of ['codigosVerificacion', 'codigosRestablecimiento']) {
+      const anterior = (await codigoDe(correo, coleccion).get()).data();
+      assert.equal(anterior.hash, '');
+      assert.ok(anterior.enviadoEn > 0, 'conserva la espera de la dirección');
+    }
+    assert.equal((await llamar('solicitarCodigoVerificacion', { correo })).error.estado, 'FAILED_PRECONDITION');
+    assert.match((await codigoDe(nuevo).get()).data().hash, /^[0-9a-f]{64}$/);
+    assert.equal((await llamar('solicitarCodigoVerificacion', { correo: nuevo })).error.estado, 'FAILED_PRECONDITION');
+  });
+
+  it('si al correo nuevo se le pidió un código hace menos de un minuto, corrige sin enviar otro', async () => {
+    await llamar('solicitarCodigoVerificacion', { correo: nuevo });
+    const previo = (await codigoDe(nuevo).get()).data();
+    assert.deepEqual((await corregir()).resultado, { corregido: true, codigoEnviado: false });
+    assert.deepEqual((await codigoDe(nuevo).get()).data().enviadoEn, previo.enviadoEn);
+    assert.equal(await cuentasCon(nuevo), 1);
+  });
+
+  it('responde lo mismo con contraseña errónea, cuenta inexistente, desactivada o ya verificada', async () => {
+    assert.deepEqual((await corregir({ contrasena: 'OtraClave9' })).error, GENERICO);
+    assert.deepEqual((await corregir({ contrasena: undefined })).error, GENERICO);
+    assert.deepEqual((await corregir({ correo: 'nadie@correo.com' })).error, GENERICO);
+    assert.deepEqual((await corregir({ correo: 'jefe@correo.com' })).error, GENERICO);
+    const { uid } = await autenticacion.getUserByEmail(correo);
+    await autenticacion.updateUser(uid, { disabled: true });
+    assert.deepEqual((await corregir()).error, GENERICO);
+    assert.equal(await cuentasCon(nuevo), 0);
+    assert.equal((await perfilCon(id)).correo, correo);
+  });
+
+  it('valida el formato del correo nuevo y que sea distinto del actual', async () => {
+    assert.deepEqual((await corregir({ correoNuevo: 'ana' })).error,
+      { estado: 'INVALID_ARGUMENT', mensaje: 'Ingresa un correo válido' });
+    assert.deepEqual((await corregir({ correoNuevo: correo })).error,
+      { estado: 'INVALID_ARGUMENT', mensaje: 'El correo nuevo debe ser distinto del actual' });
+  });
+
+  it('rechaza un correo nuevo que ya usa otra cuenta o un cliente sin cuenta', async () => {
+    await bd.collection('usuarios').doc('u-cli-otro').set({ correo: 'Libre@Correo.com', rol: 'CLIENTE', tieneCuenta: false });
+    for (const correoNuevo of ['jefe@correo.com', 'libre@correo.com']) {
+      assert.deepEqual((await corregir({ correoNuevo })).error,
+        { estado: 'ALREADY_EXISTS', mensaje: 'Este correo ya está registrado' });
+    }
+    assert.equal(await cuentasCon(correo), 1);
+    assert.equal((await perfilCon(id)).correo, correo);
+  });
+
+  it('si no puede actualizar el perfil, la cuenta conserva el correo anterior', async () => {
+    await bd.collection('usuarios').doc(id).delete();
+    assert.equal((await corregir()).error.estado, 'INTERNAL');
+    assert.equal(await cuentasCon(correo), 1);
+    assert.equal(await cuentasCon(nuevo), 0);
+  });
+
+  const cambios = async () => bd.collection('cambiosCorreo').doc((await autenticacion.getUserByEmail(correo)).uid);
+  /** Hace como si las correcciones registradas hubieran ocurrido hace [milisegundos]. */
+  const envejecer = async (registro, milisegundos) => {
+    const { correcciones } = (await registro.get()).data();
+    await registro.update({ correcciones: correcciones.map((momento) => momento - milisegundos) });
+  };
+
+  it('ir y volver a una dirección ajena no le vuelve a enviar un código antes de un minuto', async () => {
+    const registro = await cambios();
+    const victima = 'victima@correo.com';
+    assert.equal((await corregir({ correoNuevo: victima })).resultado.codigoEnviado, true);
+    const primero = (await codigoDe(victima).get()).data().enviadoEn;
+    await envejecer(registro, 61_000);
+    assert.equal((await corregir({ correo: victima, correoNuevo: correo })).error, undefined);
+    await envejecer(registro, 61_000);
+    assert.deepEqual((await corregir({ correoNuevo: victima })).resultado, { corregido: true, codigoEnviado: false });
+    assert.equal((await codigoDe(victima).get()).data().enviadoEn, primero);
+  });
+
+  it('pide un minuto entre dos correcciones de la misma cuenta', async () => {
+    await corregir();
+    assert.deepEqual((await corregir({ correo: nuevo, correoNuevo: 'otra@correo.com' })).error,
+      { estado: 'FAILED_PRECONDITION', mensaje: 'Espera un minuto antes de corregir el correo otra vez' });
+    assert.equal(await cuentasCon(nuevo), 1);
+  });
+
+  it('admite 3 correcciones por cuenta en 24 horas', async () => {
+    const registro = await cambios();
+    let actual = correo;
+    for (const siguiente of ['a1@correo.com', 'a2@correo.com', 'a3@correo.com']) {
+      assert.equal((await corregir({ correo: actual, correoNuevo: siguiente })).error, undefined);
+      await envejecer(registro, 61_000);
+      actual = siguiente;
+    }
+    assert.deepEqual((await corregir({ correo: actual, correoNuevo: 'a4@correo.com' })).error,
+      { estado: 'FAILED_PRECONDITION', mensaje: 'Alcanzaste el límite de correcciones de correo. Inténtalo mañana' });
+    await envejecer(registro, 86_400_000);
+    assert.equal((await corregir({ correo: actual, correoNuevo: 'a4@correo.com' })).error, undefined);
+  });
+
+  it('una corrección rechazada no cuenta para el límite', async () => {
+    assert.equal((await corregir({ correoNuevo: 'jefe@correo.com' })).error.estado, 'ALREADY_EXISTS');
+    assert.equal((await corregir()).error, undefined);
+  });
+
+  it('dos correcciones a la vez dejan el mismo correo en Authentication y en el perfil', async () => {
+    const { uid } = await autenticacion.getUserByEmail(correo);
+    const respuestas = await Promise.all(['uno@correo.com', 'dos@correo.com'].map((correoNuevo) => corregir({ correoNuevo })));
+    assert.equal(respuestas.filter((respuesta) => !respuesta.error).length, 1);
+    const cuenta = await autenticacion.getUser(uid);
+    assert.equal((await perfilCon(id)).correo, cuenta.email);
+    assert.equal(cuenta.emailVerified, false);
+  });
+
+  const guardarCodigo = (coleccion) => codigoDe(correo, coleccion).set({
+    hash: cifrarCodigo(correo, '123456'), expira: Date.now() + 600_000, intentos: 0, enviadoEn: Date.now(),
+  });
+  const OCUPADA = { estado: 'FAILED_PRECONDITION', mensaje: 'Hay otro cambio de tu cuenta en curso. Inténtalo en unos segundos' };
+
+  it('mientras otra operación tiene la cuenta, no se corrige, confirma ni restablece', async () => {
+    const registro = await cambios();
+    await guardarCodigo('codigosVerificacion');
+    await guardarCodigo('codigosRestablecimiento');
+    await registro.set({ dueno: 'otro', hasta: Date.now() + 60_000 });
+    assert.deepEqual((await corregir()).error, OCUPADA);
+    assert.deepEqual((await llamar('verificarCorreo', { correo, codigo: '123456' })).error, OCUPADA);
+    assert.deepEqual((await llamar('restablecerContrasena', { correo, codigo: '123456', contrasena: 'OtraClave9' })).error,
+      OCUPADA);
+    // un cerrojo vencido no bloquea, y al terminar queda libre
+    await registro.set({ dueno: 'otro', hasta: Date.now() - 1 });
+    assert.equal((await llamar('verificarCorreo', { correo, codigo: '123456' })).error, undefined);
+    assert.equal((await registro.get()).data().hasta, 0);
+  });
+
+  it('confirmar y corregir a la vez nunca deja confirmado un correo sin su código', async () => {
+    for (let intento = 0; intento < 5; intento += 1) {
+      await limpiar();
+      id = (await llamar('registrarCliente', datosCliente({ correo }))).resultado.id;
+      const { uid } = await autenticacion.getUserByEmail(correo);
+      await guardarCodigo('codigosVerificacion');
+      await Promise.all([llamar('verificarCorreo', { correo, codigo: '123456' }), corregir({ correoNuevo: 'victima@correo.com' })]);
+      const cuenta = await autenticacion.getUser(uid);
+      assert.equal(cuenta.email !== correo && cuenta.emailVerified, false, `intento ${intento}`);
+      assert.equal((await perfilCon(id)).correo, cuenta.email);
+    }
+  });
+});
+
+describe('contraseña vencida', () => {
+  it('las funciones con sesión la rechazan a los 30 días', async () => {
+    const { uid } = await autenticacion.getUserByEmail('jefe@correo.com');
+    await autenticacion.setCustomUserClaims(uid, { usuarioId: 'j1', rol: 'JEFE', contrasenaEn: Date.now() - 30 * 86_400_000 });
+    const token = await iniciarSesion('jefe@correo.com');
+    assert.equal((await llamar('verificarPlaca', { placa: 'ABC-123' }, token)).error.estado, 'UNAUTHENTICATED');
   });
 });

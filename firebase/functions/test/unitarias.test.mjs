@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { avisoDeOrden } from '../src/avisos.js';
+import { interpretarRespuesta, reclamosTrasCambio } from '../src/contrasenaActual.js';
 import { normalizarHistorial } from '../src/historial.js';
 import { mensajePush, tokenInvalido, tokensParaBorrar } from '../src/push.js';
 import { normalizarCuenta, validarCuenta } from '../src/validacion.js';
@@ -116,5 +117,21 @@ describe('push FCM', () => {
       { success: false, error: { code: 'messaging/invalid-registration-token' } },
     ];
     assert.deepEqual(tokensParaBorrar(['a', 'b', 'c', 'd'], respuestas), ['b', 'd']);
+  });
+});
+
+describe('comparar con la contraseña actual', () => {
+  it('distingue la actual, otra distinta y una cuenta bloqueada por intentos', () => {
+    assert.equal(interpretarRespuesta(true), true);
+    assert.equal(interpretarRespuesta(false, 'INVALID_LOGIN_CREDENTIALS'), false);
+    assert.equal(interpretarRespuesta(false, 'INVALID_PASSWORD'), false);
+    assert.equal(interpretarRespuesta(false, 'TOO_MANY_ATTEMPTS_TRY_LATER : Access disabled'), null);
+    assert.equal(interpretarRespuesta(false, 'API_KEY_INVALID'), undefined);
+  });
+
+  it('el plazo de 30 días solo se renueva si se comprobó que la contraseña es distinta', () => {
+    const reclamos = { usuarioId: 'c1', rol: 'CLIENTE', contrasenaEn: 1 };
+    assert.deepEqual(reclamosTrasCambio(reclamos, false, 500), { ...reclamos, contrasenaEn: 500 });
+    assert.deepEqual(reclamosTrasCambio(reclamos, null, 500), reclamos);
   });
 });
