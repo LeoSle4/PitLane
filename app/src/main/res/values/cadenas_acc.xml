@@ -56,4 +56,19 @@
     <string name="acc_codigo_reenviado">Te enviamos un código nuevo</string>
     <string name="acc_contrasena_actualizada">Contraseña actualizada</string>
     <string name="acc_contrasena_actualizada_detalle">Ya puedes ingresar con tu contraseña nueva.</string>
+    <string name="acc_recuperar_titulo">Recuperar contraseña</string>
+    <string name="acc_vencida_titulo">Cambiar contraseña</string>
+    <string name="acc_vencida_intro">Tu contraseña venció: se cambia cada 30 días. Te enviaremos un código de 6 dígitos para crear una nueva.</string>
+    <string name="acc_cuenta_creada">Cuenta creada. Confirma tu correo para ingresar</string>
+    <string name="acc_verificar_titulo">Confirmar correo</string>
+    <string name="acc_confirmar_correo">Confirmar correo</string>
+    <string name="acc_correo_confirmado">Correo confirmado</string>
+    <string name="acc_correo_confirmado_detalle">Ya puedes iniciar sesión con tu cuenta.</string>
+    <string name="acc_corregir_correo">¿Escribiste mal tu correo? Corregirlo</string>
+    <string name="acc_corregir_correo_titulo">Corregir correo</string>
+    <string name="acc_corregir_correo_mensaje">Escribe el correo correcto y la contraseña de tu cuenta.</string>
+    <string name="acc_etiqueta_correo_nuevo">Correo correcto</string>
+    <string name="acc_corregir">Corregir</string>
+    <string name="acc_correo_corregido">Correo corregido. Te enviamos un código</string>
+    <string name="acc_correo_corregido_sin_codigo">Correo corregido. Pide el código con «Reenviar código»</string>
 </resources>

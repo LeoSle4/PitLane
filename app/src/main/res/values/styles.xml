@@ -134,6 +134,18 @@
         <item name="android:layout_marginTop">4dp</item>
         <item name="android:visibility">gone</item>
     </style>
+    <style name="Campo.Nota" parent="Texto.Pie">
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:visibility">gone</item>
+        <item name="android:accessibilityLiveRegion">polite</item>
+    </style>
+    <style name="Campo.Sugerencia" parent="Texto.Pie">
+        <item name="android:textColor">@color/primario</item>
+        <item name="android:minHeight">@dimen/area_tactil</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:visibility">gone</item>
+    </style>
     <style name="Campo.Combo" parent="Widget.AppCompat.Spinner">
         <item name="android:background">@drawable/fondo_combo</item>
         <item name="android:minHeight">@dimen/alto_boton</item>

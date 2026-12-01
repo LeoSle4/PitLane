@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/barraSuperior"
+        layout="@layout/include_barra_superior" />
+
+    <ScrollView
+        android:id="@+id/svCodigoVerificar"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/margen_pantalla"
+            android:paddingEnd="@dimen/margen_pantalla"
+            android:paddingBottom="24dp">
+
+            <TextView
+                android:id="@+id/txtIntroVerificar"
+                style="@style/Texto.Secundario"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                style="@style/Campo.Etiqueta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/acc_etiqueta_codigo" />
+
+            <EditText
+                android:id="@+id/etCodigoVerificar"
+                style="@style/Campo.Texto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/acc_pista_codigo"
+                android:importantForAutofill="yes"
+                android:autofillHints="smsOTPCode"
+                android:inputType="number"
+                android:letterSpacing="0.3"
+                android:maxLength="6" />
+
+            <TextView
+                android:id="@+id/txtErrorCodigoVerificar"
+                style="@style/Campo.Error"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/btnVerificar"
+                style="@style/Boton.Primario"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/acc_confirmar_correo" />
+
+            <Button
+                android:id="@+id/btnReenviarVerificacion"
+                style="@style/Boton.Texto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/acc_reenviar_codigo" />
+
+            <Button
+                android:id="@+id/btnCorregirCorreo"
+                style="@style/Boton.Texto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/acc_corregir_correo" />
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:id="@+id/llExitoVerificar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="32dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/imgExitoVerificar"
+            android:layout_width="120dp"
+            android:layout_height="120dp"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/txtTituloVerificado"
+            style="@style/Texto.Titulo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/acc_correo_confirmado" />
+
+        <TextView
+            android:id="@+id/txtMensajeVerificado"
+            style="@style/Texto.Secundario"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="@string/acc_correo_confirmado_detalle" />
+
+        <Button
+            android:id="@+id/btnIrAIngresar"
+            style="@style/Boton.Primario"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/acc_volver_ingresar" />
+    </LinearLayout>
+</LinearLayout>

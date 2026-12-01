@@ -10,8 +10,12 @@ import android.view.View
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
+import kotlinx.coroutines.launch
 import com.leosle.pitlane.databinding.AccFragLoginBinding
 import com.leosle.pitlane.R
+import com.leosle.pitlane.util.ReglasDeAcceso
 import com.leosle.pitlane.arquitectura.viewmodel.AuthViewModel
 import com.leosle.pitlane.arquitectura.vista.comun.Campos
 import com.leosle.pitlane.arquitectura.vista.comun.FragmentoVinculado
@@ -89,6 +93,16 @@ class FragLogin : FragmentoVinculado<AccFragLoginBinding>(AccFragLoginBinding::i
                     vinculo.txtErrorGeneral.visibility = View.VISIBLE
                     BotonCarga.terminar(vinculo.btnIngresar)
                     mostrarMensaje(error.mensaje)
+                    val correo = Campos.texto(vinculo.etCorreo)
+                    val siguiente = when (error.mensaje) {
+                        ReglasDeAcceso.MENSAJE_CORREO_SIN_VERIFICAR -> FragVerificarCorreo.nuevo(correo)
+                        ReglasDeAcceso.MENSAJE_CONTRASENA_VENCIDA -> FragRecuperar.porVencimiento(correo)
+                        else -> return@alError
+                    }
+                    // La respuesta puede llegar con la app en segundo plano; se navega al volver a primer plano
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        viewLifecycleOwner.withResumed { navegador.irA(siguiente) }
+                    }
                 }
         }
     }

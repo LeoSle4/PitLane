@@ -18,7 +18,8 @@ import com.leosle.pitlane.arquitectura.vista.comun.FragmentoVinculado
 /**
  * Recuperación de contraseña en dos pasos: primero se pide un código de 6 dígitos para el correo (la respuesta es
  * la misma exista o no la cuenta) y luego, con ese código, se escribe la contraseña nueva dentro de la app.
- * El código se puede volver a pedir pasado un minuto.
+ * El código se puede volver a pedir pasado un minuto. La misma pantalla sirve para el cambio obligatorio cuando la
+ * contraseña venció ([porVencimiento]).
  */
 class FragRecuperar : FragmentoVinculado<AccFragRecuperarBinding>(AccFragRecuperarBinding::inflate) {
 
@@ -30,7 +31,13 @@ class FragRecuperar : FragmentoVinculado<AccFragRecuperarBinding>(AccFragRecuper
 
     override fun onViewCreated(vista: View, estado: Bundle?) {
         super.onViewCreated(vista, estado)
-        BarraSuperior.configurar(vinculo.barraSuperior, "Recuperar contraseña", alVolver = { volver() })
+        val correoVencido = arguments?.getString(CLAVE_CORREO_VENCIDO)
+        val titulo = if (correoVencido == null) R.string.acc_recuperar_titulo else R.string.acc_vencida_titulo
+        BarraSuperior.configurar(vinculo.barraSuperior, getString(titulo), alVolver = { volver() })
+        if (correoVencido != null) {
+            vinculo.txtIntroRecuperar.setText(R.string.acc_vencida_intro)
+            vinculo.etCorreoRecuperar.setText(correoVencido)
+        }
         Campos.validarAlSalir(vinculo.etCorreoRecuperar, vinculo.txtErrorCorreoRecuperar) { Validador.correo(it) }
         Campos.validarAlSalir(vinculo.etCodigo, vinculo.txtErrorCodigo) { Validador.codigo(it) }
         Campos.validarAlSalir(vinculo.etNuevaContrasena, vinculo.txtErrorNuevaContrasena) { Validador.contrasena(it) }
@@ -161,8 +168,13 @@ class FragRecuperar : FragmentoVinculado<AccFragRecuperarBinding>(AccFragRecuper
         Animaciones.reproducir(vinculo.imgExitoRecuperar, R.drawable.avd_check_dibujado)
     }
 
-    private companion object {
+    companion object {
         /** Igual al tiempo mínimo entre pedidos que exige el servidor. */
-        const val ESPERA_REENVIO_MS = 60_000L
+        private const val ESPERA_REENVIO_MS = 60_000L
+        private const val CLAVE_CORREO_VENCIDO = "correoVencido"
+
+        /** Cambio obligatorio porque la contraseña de [correo] venció. */
+        fun porVencimiento(correo: String): FragRecuperar =
+            FragRecuperar().apply { arguments = Bundle().apply { putString(CLAVE_CORREO_VENCIDO, correo) } }
     }
 }
