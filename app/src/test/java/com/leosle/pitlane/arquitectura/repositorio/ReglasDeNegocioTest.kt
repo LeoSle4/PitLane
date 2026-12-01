@@ -106,7 +106,8 @@ class ReglasDeNegocioTest {
         val resultado = auth.registrarCliente(
             DatosRegistroCliente("Jorge", "Paredes Luna", "43219876", "934567890", "jorge@correo.com", "Jorge2026")
         )
-        val usuario = (resultado as Resultado.Exito).valor
+        assertTrue(resultado is Resultado.Exito)
+        val usuario = bd.usuarios.value.single { it.dni == "43219876" }
         assertEquals("u-cli-jorge", usuario.id)
         assertTrue(usuario.tieneCuenta)
         assertTrue(bd.vehiculos.value.any { it.clienteId == "u-cli-jorge" })
@@ -724,7 +725,8 @@ class ReglasDeNegocioTest {
     @Test
     fun registrarClienteDejaElNombreConFormatoDePropio() = runBlocking {
         val datos = DatosRegistroCliente("leopoldo", "CHOque floRES", "42289035", "918187516", "leo.choque@freddy.pe", "Clave1234")
-        val cliente = (auth.registrarCliente(datos) as Resultado.Exito<*>).valor as com.leosle.pitlane.modelo.Usuario
+        assertTrue(auth.registrarCliente(datos) is Resultado.Exito)
+        val cliente = bd.usuarios.value.single { it.dni == "42289035" }
         assertEquals("Leopoldo", cliente.nombres)
         assertEquals("Choque Flores", cliente.apellidos)
     }

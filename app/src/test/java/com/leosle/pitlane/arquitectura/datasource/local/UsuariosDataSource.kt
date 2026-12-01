@@ -5,8 +5,10 @@ import com.leosle.pitlane.arquitectura.datasource.IUsuariosDataSource
 import com.leosle.pitlane.util.Busqueda
 import com.leosle.pitlane.util.Textos
 import com.leosle.pitlane.modelo.DatosRegistroCliente
+import com.leosle.pitlane.modelo.NombresDeDni
 import com.leosle.pitlane.modelo.Rol
 import com.leosle.pitlane.modelo.Usuario
+import com.leosle.pitlane.util.ReglasDeAcceso
 import com.leosle.pitlane.util.Resultado
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,6 +73,9 @@ class UsuariosDataSource(private val bd: BaseDatosLocal) : IUsuariosDataSource {
             it.tieneCuenta && it.correo.equals(correo.trim(), ignoreCase = true) && it.contrasena == contrasena
         } ?: return Resultado.Error("Correo o contraseña incorrectos")
         if (!usuario.activo) return Resultado.Error("Tu cuenta está desactivada. Comunícate con el taller")
+        val clave = usuario.correo.lowercase()
+        ReglasDeAcceso.bloqueo(clave !in sinVerificar, contrasenaCambiadaEn[clave] ?: creada, ahora())
+            ?.let { return Resultado.Error(it) }
         bd.usuarioActual.value = usuario
         return Resultado.Exito(usuario)
     }
@@ -83,6 +88,25 @@ class UsuariosDataSource(private val bd: BaseDatosLocal) : IUsuariosDataSource {
     var ultimoCodigoEnviado: String? = null
         private set
     private val codigos = HashMap<String, String>()
+
+    /** Reloj de la fuente; las pruebas lo adelantan para vencer contraseñas. */
+    var ahora: () -> Long = System::currentTimeMillis
+
+    /** Las cuentas sembradas cuentan su contraseña desde que se crea la fuente. */
+    private val creada = System.currentTimeMillis()
+    private val contrasenaCambiadaEn = HashMap<String, Long>()
+    private val sinVerificar = HashSet<String>()
+
+    override suspend fun solicitarCodigoDeVerificacion(correo: String): Resultado<Unit> =
+        solicitarCodigoDeRestablecimiento(correo)
+
+    override suspend fun verificarCorreo(correo: String, codigo: String): Resultado<Unit> {
+        val clave = correo.trim().lowercase()
+        if (codigos[clave] != codigo.trim()) return Resultado.Error("El código no es correcto")
+        sinVerificar.remove(clave)
+        codigos.remove(clave)
+        return Resultado.Exito(Unit)
+    }
 
     /** Genera el código solo si la cuenta existe, pero responde igual en ambos casos. */
     override suspend fun solicitarCodigoDeRestablecimiento(correo: String): Resultado<Unit> {
@@ -101,6 +125,8 @@ class UsuariosDataSource(private val bd: BaseDatosLocal) : IUsuariosDataSource {
         val usuario = bd.usuarios.value.first { it.correo.equals(clave, ignoreCase = true) }
         guardarUsuario(usuario.copy(contrasena = contrasena))
         codigos.remove(clave)
+        contrasenaCambiadaEn[clave] = ahora()
+        sinVerificar.remove(clave)
         return Resultado.Exito(Unit)
     }
 
@@ -108,7 +134,7 @@ class UsuariosDataSource(private val bd: BaseDatosLocal) : IUsuariosDataSource {
      * Crea la cuenta del cliente. Si el Jefe ya lo había registrado con el mismo DNI y sin cuenta, completa
      * ese registro para conservar sus vehículos e historial; en otro caso crea uno nuevo.
      */
-    override suspend fun registrarCuentaCliente(datos: DatosRegistroCliente): Resultado<Usuario> {
+    override suspend fun registrarCuentaCliente(datos: DatosRegistroCliente): Resultado<Unit> {
         val correo = datos.correo.trim()
         val usuarios = bd.usuarios.value
         val previo = usuarios.firstOrNull { it.dni == datos.dni }
@@ -131,8 +157,34 @@ class UsuariosDataSource(private val bd: BaseDatosLocal) : IUsuariosDataSource {
             tieneCuenta = true
         )
         guardarUsuario(cliente)
-        bd.usuarioActual.value = cliente
-        return Resultado.Exito(cliente)
+        sinVerificar.add(correo.lowercase())
+        contrasenaCambiadaEn[correo.lowercase()] = ahora()
+        return Resultado.Exito(Unit)
+    }
+
+    /** Personas que conoce el servicio de consulta de DNI; las pruebas las agregan. */
+    val personas = HashMap<String, NombresDeDni>()
+
+    override suspend fun consultarDni(dni: String): Resultado<NombresDeDni> =
+        personas[dni]?.let { Resultado.Exito(it) } ?: Resultado.Error("No encontramos ese DNI")
+
+    override suspend fun corregirCorreo(correo: String, contrasena: String, correoNuevo: String): Resultado<Boolean> {
+        val clave = correo.trim().lowercase()
+        val nuevo = correoNuevo.trim().lowercase()
+        val usuario = bd.usuarios.value.firstOrNull {
+            it.tieneCuenta && it.activo && it.correo.equals(clave, ignoreCase = true) && it.contrasena == contrasena
+        }
+        if (usuario == null || clave !in sinVerificar) return Resultado.Error("No se pudo corregir el correo")
+        if (bd.usuarios.value.any { it.correo.equals(nuevo, ignoreCase = true) }) {
+            return Resultado.Error("Este correo ya está registrado")
+        }
+        guardarUsuario(usuario.copy(correo = nuevo))
+        codigos.remove(clave)
+        sinVerificar.remove(clave)
+        sinVerificar.add(nuevo)
+        contrasenaCambiadaEn.remove(clave)?.let { contrasenaCambiadaEn[nuevo] = it }
+        solicitarCodigoDeVerificacion(nuevo)
+        return Resultado.Exito(true)
     }
 
     /** Crea el técnico sin tocar la sesión del Jefe; rechaza DNI o correo repetidos. */
