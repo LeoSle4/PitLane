@@ -31,3 +31,5 @@ firebase/functions/node_modules/
 firebase/functions/.secret.local
 firebase/functions/.env*
 __pycache__/
+/odd/
+/scripts/*.sh
