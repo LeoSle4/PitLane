@@ -22,3 +22,6 @@ data class DatosOrden(
     val fotos: List<Foto>,
     val tecnicoId: String
 )
+
+/** Nombres y apellidos que el servidor encontró para un DNI. */
+data class NombresDeDni(val nombres: String, val apellidos: String)
